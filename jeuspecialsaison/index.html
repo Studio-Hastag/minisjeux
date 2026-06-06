@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QUIZ MATHS 6ÈME</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: 'Roboto', sans-serif; color: #e2e8f0; }
+  #gameCanvas { display: block; width: 100vw; height: 100vh; }
+  
+  /* UI Overlay */
+  #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 20px; }
+  .hud-top { display: flex; justify-content: space-between; align-items: center; font-family: 'Press Start 2P', monospace; font-size: 14px; color: #38bdf8; text-shadow: 0 0 10px #38bdf860; }
+  .progress-bar { width: 100%; max-width: 400px; height: 10px; background: #1e293b; border-radius: 5px; margin-top: 10px; overflow: hidden; border: 1px solid #334155; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); width: 0%; transition: width 0.3s ease; }
+  
+  /* Modal Auth (Standard Hastag) */
+  .modal-bg { display: none; position: fixed; inset: 0; background: #000000cc; backdrop-filter: blur(4px); z-index: 100; align-items: center; justify-content: center; pointer-events: auto; }
+  .modal-bg.active { display: flex; }
+  .modal { background: #1e293b; border: 2px solid #38bdf8; box-shadow: 0 0 40px #38bdf840; padding: 2rem; text-align: center; min-width: 320px; border-radius: 12px; font-family: 'Press Start 2P', monospace; }
+  .modal h2 { font-size: 1rem; color: #38bdf8; margin-bottom: 1rem; }
+  .modal input { width: 100%; background: #0f172a; border: 1px solid #334155; color: #fff; padding: 10px; margin: 15px 0; font-family: 'Roboto', sans-serif; font-size: 1rem; text-align: center; border-radius: 6px; outline: none; }
+  .modal input:focus { border-color: #38bdf8; }
+  .modal-btns button { background: #38bdf8; color: #0f172a; border: none; padding: 10px 20px; font-family: 'Press Start 2P', monospace; font-size: 0.7rem; cursor: pointer; border-radius: 4px; transition: 0.2s; }
+  .modal-btns button:hover { background: #7dd3fc; transform: scale(1.05); }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui-layer">
+  <div class="hud-top">
+    <div>QUESTION <span id="q-num">1</span>/50</div>
+    <div>SCORE: <span id="score-display">0</span></div>
+  </div>
+  <div style="align-self: center; width: 100%; display: flex; flex-direction: column; align-items: center;">
+    <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ���� BANQUE DE QUESTIONS NIVEAU 6ÈME ��
+const Generators = [
+  // 1. NOMBRES ET CALCULS
+  () => { let a = (Math.random() * 20).toFixed(1); let b = (Math.random() * 10).toFixed(1); return { q: `${a} + ${b}`, r: parseFloat(a) + parseFloat(b), type: 'Calcul' }; },
+  () => { let a = (Math.random() * 50 + 10).toFixed(1); let b = (Math.random() * 10).toFixed(1); return { q: `${a} - ${b}`, r: parseFloat(a) - parseFloat(b), type: 'Calcul' }; },
+  () => { let a = Math.floor(Math.random() * 12) + 2; let b = Math.floor(Math.random() * 10) + 2; return { q: `${a} x ${b}`, r: a * b, type: 'Calcul' }; },
+  () => { let b = Math.floor(Math.random() * 9) + 2; let r = Math.floor(Math.random() * 12) + 2; let a = b * r; return { q: `${a} / ${b}`, r: r, type: 'Calcul' }; },
+  () => { let a = Math.floor(Math.random() * 10) + 2; let b = Math.floor(Math.random() * 5) + 2; let c = Math.floor(Math.random() * 10) + 2; return { q: `${a} + ${b} x ${c}`, r: a + (b * c), type: 'Priorites' }; },
+  () => { let num = Math.floor(Math.random() * 8) + 1; let den = [2, 4, 5, 10][Math.floor(Math.random() * 4)]; return { q: `${num}/${den} en decimal`, r: num/den, type: 'Fractions' }; },
+  () => { let p = [10, 20, 25, 50][Math.floor(Math.random() * 4)]; let val = Math.floor(Math.random() * 20) * 10 + 20; return { q: `${p}% de ${val}`, r: (p/100)*val, type: 'Pourcentages' }; },
+  
+  // 2. G�0�7OM�0�7TRIE
+  () => { let c = Math.floor(Math.random() * 12) + 3; return { q: `Perimetre carre cote ${c} cm`, r: c * 4, type: 'Geometrie' }; },
+  () => { let L = Math.floor(Math.random() * 10) + 4; let l = Math.floor(Math.random() * 6) + 2; return { q: `Aire rect. ${L}x${l} cm2`, r: L * l, type: 'Geometrie' }; },
+  () => { let a = Math.floor(Math.random() * 60) + 20; let b = Math.floor(Math.random() * 60) + 20; return { q: `3eme angle si ${a} et ${b}`, r: 180 - (a + b), type: 'Geometrie' }; },
+  () => { let r = Math.floor(Math.random() * 10) + 2; return { q: `Diametre si rayon ${r} cm`, r: r * 2, type: 'Geometrie' }; },
+
+  // 3. GRANDEURS ET MESURES
+  () => { let km = Math.floor(Math.random() * 9) + 1; return { q: `${km} km en metres`, r: km * 1000, type: 'Conversions' }; },
+  () => { let h = Math.floor(Math.random() * 3) + 1; let m = [0, 15, 30, 45][Math.floor(Math.random() * 4)]; return { q: `${h}h${m === 0 ? '' : m} en min`, r: h * 60 + m, type: 'Durees' }; },
+  () => { let kg = Math.floor(Math.random() * 5) + 1; return { q: `${kg},5 kg en grammes`, r: (kg + 0.5) * 1000, type: 'Masse' }; },
+  
+  // 4. ORGANISATION DE DONN�0�7ES
+  () => { let a = Math.floor(Math.random() * 10) + 10; let b = a + 2; let c = a - 2; return { q: `Moyenne de ${a}, ${b}, ${c}`, r: a, type: 'Moyenne' }; },
+  () => { return { q: `Vitesse si 100km en 2h`, r: 50, type: 'Vitesse' }; }
+];
+
+// ���� �0�7TAT DU JEU ��
+let state = 'start'; // start, playing, end
+let currentQ = null;
+let input = '';
+let score = 0;
+let questionIndex = 0;
+const TOTAL_Q = 50;
+let feedback = null; 
+let particles = [];
+
+// ���� LOGIQUE ����
+function nextQuestion() {
+  if (questionIndex >= TOTAL_Q) {
+    endGame();
+    return;
+  }
+  questionIndex++;
+  const gen = Generators[Math.floor(Math.random() * Generators.length)];
+  currentQ = gen();
+  input = '';
+  updateUI();
+}
+
+function checkAnswer() {
+  const userVal = parseFloat(input.replace(',', '.'));
+  if (isNaN(userVal)) return;
+
+  const isCorrect = Math.abs(userVal - currentQ.r) < 0.05;
+  
+  if (isCorrect) {
+    score += 10 + Math.floor(Math.random() * 5);
+    feedback = { text: "EXACT !", color: "#4ade80", life: 60 };
+    spawnParticles(W/2, H/2, '#4ade80');
+  } else {
+    feedback = { text: `FAUX ! C'etait ${currentQ.r}`, color: "#f87171", life: 90 };
+    spawnParticles(W/2, H/2, '#f87171');
+  }
+  
+  setTimeout(nextQuestion, 1000);
+}
+
+function endGame() {
+  state = 'end';
+  AUTH.showModal(score, '#38bdf8', 'jeuspecialsaison', function() {});
+}
+
+// ���� INPUT ����
+document.addEventListener('keydown', e => {
+  if (state !== 'playing') {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (state === 'start') { state = 'playing'; nextQuestion(); }
+    }
+    return;
+  }
+  
+  if (e.key >= '0' && e.key <= '9') input += e.key;
+  if (e.key === '.' || e.key === ',') {
+    if (!input.includes('.')) input += '.';
+  }
+  if (e.key === 'Backspace') input = input.slice(0, -1);
+  if (e.code === 'Enter') checkAnswer();
+});
+
+canvas.addEventListener('click', () => {
+  if (state === 'start') { state = 'playing'; nextQuestion(); }
+});
+
+// ���� VISUELS ����
+function spawnParticles(x, y, color) {
+  for(let i=0; i<15; i++) {
+    particles.push({
+      x, y, 
+      vx: (Math.random()-0.5)*10, 
+      vy: (Math.random()-0.5)*10, 
+      life: 1, color, size: Math.random()*4+2
+    });
+  }
+}
+
+function draw() {
+  // Fond
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, W, H);
+  
+  // Grille math��matique
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  const gridSize = 40;
+  const offset = (Date.now() / 50) % gridSize;
+  for(let x=0; x<W; x+=gridSize) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=offset; y<H; y+=gridSize) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  if (state === 'start') {
+    ctx.textAlign = 'center';
+    
+    // Titre en Press Start 2P (sans emojis pour ��viter les bugs)
+    ctx.font = 'bold 40px "Press Start 2P"';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText("QUIZ MATHS 6EME", W/2, H/2 - 40);
+    
+    // Sous-titre avec Emojis en Roboto (police syst��me)
+    ctx.font = '20px Roboto, sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText("50 questions - Programme officiel ", W/2, H/2 + 20);
+    
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText("Appuie sur ESPACE pour commencer", W/2, H/2 + 80);
+  } 
+  else if (state === 'playing') {
+    // Cat��gorie en Press Start 2P
+    ctx.font = '16px "Press Start 2P"';
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(currentQ.type.toUpperCase(), W/2, H/2 - 100);
+
+    // Question en Roboto (pour supporter les accents et symboles maths)
+    ctx.font = 'bold 50px Roboto, sans-serif';
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillText(currentQ.q, W/2, H/2);
+
+    // Input
+    ctx.font = 'bold 40px Roboto, sans-serif';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(input + (Math.floor(Date.now()/500)%2 ? '_' : ''), W/2, H/2 + 60);
+
+    // Feedback
+    if (feedback) {
+      ctx.font = 'bold 30px "Press Start 2P"';
+      ctx.fillStyle = feedback.color;
+      ctx.fillText(feedback.text, W/2, H/2 + 120);
+      feedback.life--;
+      if (feedback.life <= 0) feedback = null;
+    }
+  }
+
+  // Particules
+  particles.forEach((p, i) => {
+    p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size);
+    if (p.life <= 0) particles.splice(i, 1);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function updateUI() {
+  document.getElementById('q-num').textContent = questionIndex;
+  document.getElementById('score-display').textContent = score;
+  document.getElementById('prog-fill').style.width = `${(questionIndex/TOTAL_Q)*100}%`;
+}
+
+function loop() {
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

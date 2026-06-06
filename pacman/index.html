@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pac-Man</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;background:#06060e;font-family:'Syne',sans-serif;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#1a1a3a1a 1px,transparent 1px),linear-gradient(90deg,#1a1a3a1a 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;z-index:10;}
+#menu h1{font-family:'Press Start 2P',monospace;font-size:clamp(1rem,3vw,1.6rem);color:#ffcc00;text-shadow:0 0 30px #ffcc0060;margin-bottom:1rem;}
+.mbtn{font-family:'Press Start 2P',monospace;font-size:.55rem;padding:.9rem 2rem;border:2px solid #3a3a08;border-radius:8px;background:#1a1a04;color:#ffcc00;cursor:pointer;min-width:200px;transition:all .2s;letter-spacing:.05em;}
+.mbtn:hover{border-color:#ffcc00;background:#2a2a08;box-shadow:0 0 20px #ffcc0030;}
+.mbtn.sec{color:#444;border-color:#1a1a1a;background:#0c0c0c;font-size:.42rem;}
+.mbtn.sec:hover{color:#888;border-color:#333;}
+#hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;gap:2rem;z-index:5;font-family:'Press Start 2P',monospace;font-size:.5rem;background:#06060ecc;padding:.5rem 1.2rem;border-radius:8px;border:1px solid #1a1a3a;}
+.hv{color:#ffcc00;text-shadow:0 0 8px #ffcc0060;}
+canvas{display:none;}
+.modal-bg{display:none;position:fixed;inset:0;background:#000000bb;backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;}
+.modal-bg.active{display:flex;}
+.modal{background:#0d0d0a;border:2px solid #ffcc00;box-shadow:0 0 40px #ffcc0030;padding:2.5rem;text-align:center;min-width:340px;}
+.modal h2{font-family:'Press Start 2P',monospace;font-size:.9rem;color:#ffcc00;margin-bottom:.4rem;}
+.modal .sc{font-family:'Press Start 2P',monospace;font-size:.55rem;color:#444;margin-bottom:1.5rem;}
+.modal input{width:100%;background:#111;border:2px solid #2a2a08;color:#ffcc00;font-family:'Press Start 2P',monospace;font-size:.6rem;padding:.75rem;text-align:center;outline:none;margin-bottom:1rem;transition:border-color .2s;}
+.modal input:focus{border-color:#ffcc00;}
+.modal-btns{display:flex;gap:.8rem;}
+.modal-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#444;font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.75rem;cursor:pointer;transition:all .2s;}
+.modal-btns button.p{border-color:#ffcc00;color:#ffcc00;}
+.modal-btns button.p:hover{background:#ffcc0015;}
+.modal-btns button:hover{background:#111;}
+.modal .msg{font-family:'Press Start 2P',monospace;font-size:.38rem;color:#333;margin-top:1rem;}
+.back{position:fixed;bottom:14px;left:14px;z-index:5;font-family:'Press Start 2P',monospace;font-size:.38rem;color:#222;text-decoration:none;border:1px solid #111;padding:.5rem .9rem;border-radius:6px;transition:color .2s;}
+.back:hover{color:#555;border-color:#333;}
+</style>
+</head>
+<body>
+<div id="menu">
+  <h1>👻 PAC-MAN</h1>
+  <button class="mbtn" onclick="startGame(1)">FACILE</button>
+  <button class="mbtn" onclick="startGame(2)">MOYEN</button>
+  <button class="mbtn" onclick="startGame(3)">DIFFICILE</button>
+  <a class="mbtn sec" href="/" style="text-align:center;text-decoration:none;display:block">← ACCUEIL</a>
+</div>
+
+<div id="hud">
+  <span>SCORE <span class="hv" id="hSc">0</span></span>
+  <span>VIES <span class="hv" id="hLv">3</span></span>
+  <span>HI <span class="hv" id="hHi">0</span></span>
+</div>
+<canvas id="gc"></canvas>
+
+
+<a class="back" href="/">← MENU</a>
+<audio id="bgMusic" src="https://minisjeux.hastag.fr/music/pacman.mp3" loop></audio>
+
+<script>
+const canvas = document.getElementById('gc');
+const ctx    = canvas.getContext('2d');
+const CS = 20; // cell size px
+
+let cols, rows, maze;
+let score = 0, hiScore = 0, lives = 3, diff = 1;
+let playing = false, animId = null, lastT = 0;
+let pac, ghosts, dots, power, powerTimer;
+
+// ── Maze generation (recursive backtracker) ─────────────────────────────────
+function buildMaze() {
+  // Compute grid size from window
+  cols = Math.floor(innerWidth / CS);
+  rows = Math.floor((innerHeight * 0.88) / CS);
+  if (cols % 2 === 0) cols--;
+  if (rows % 2 === 0) rows--;
+  canvas.width  = cols * CS;
+  canvas.height = rows * CS;
+  canvas.style.position = 'fixed';
+  canvas.style.left = ((innerWidth  - canvas.width)  / 2) + 'px';
+  canvas.style.top  = ((innerHeight - canvas.height) / 2) + 'px';
+
+  // Fill with walls
+  const g = Array.from({ length: rows }, () => new Uint8Array(cols)); // 0=wall
+
+  // Recursive backtracker — carves passages
+  function carve(r, c) {
+    g[r][c] = 1; // open
+    const dirs = [[0,2],[0,-2],[2,0],[-2,0]].sort(() => Math.random() - 0.5);
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc;
+      if (nr > 0 && nr < rows - 1 && nc > 0 && nc < cols - 1 && g[nr][nc] === 0) {
+        g[r + dr/2][c + dc/2] = 1; // break wall between
+        carve(nr, nc);
+      }
+    }
+  }
+  carve(1, 1);
+
+  // Extra random connections so the maze isn't a pure tree (avoids dead-ends)
+  for (let r = 1; r < rows - 1; r++) {
+    for (let c = 1; c < cols - 1; c++) {
+      if (g[r][c] === 0 && Math.random() < 0.10) g[r][c] = 1;
+    }
+  }
+
+  // Power pellets at corners
+  [[1,1],[1,cols-2],[rows-2,1],[rows-2,cols-2]].forEach(([r,c]) => { g[r][c] = 3; });
+
+  return g;
+}
+
+// ── BFS shortest path ───────────────────────────────────────────────────────
+// Returns the first step [dr, dc] from (sr,sc) toward (tr,tc),
+// or null if no path exists.
+function bfsStep(sr, sc, tr, tc) {
+  if (sr === tr && sc === tc) return null;
+  const visited = Array.from({ length: rows }, () => new Uint8Array(cols));
+  visited[sr][sc] = 1;
+  // Queue entries: [r, c, firstDr, firstDc]
+  const queue = [];
+  for (const [dr, dc] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+    const nr = sr + dr, nc = sc + dc;
+    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && maze[nr][nc] !== 0 && !visited[nr][nc]) {
+      visited[nr][nc] = 1;
+      queue.push([nr, nc, dr, dc]);
+    }
+  }
+  let head = 0;
+  while (head < queue.length) {
+    const [r, c, fdr, fdc] = queue[head++];
+    if (r === tr && c === tc) return [fdr, fdc];
+    for (const [dr, dc] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && maze[nr][nc] !== 0 && !visited[nr][nc]) {
+        visited[nr][nc] = 1;
+        queue.push([nr, nc, fdr, fdc]);
+      }
+    }
+  }
+  return null; // no path (shouldn't happen in a connected maze)
+}
+
+// ── Ghost AI ────────────────────────────────────────────────────────────────
+// Each ghost has a personality that changes how it picks its target.
+// We use BFS to navigate toward the target — ghosts NEVER get stuck.
+//
+//  'blinky'  → targets Pac directly (full BFS chase, hard)
+//  'pinky'   → targets 4 cells ahead of Pac (ambush)
+//  'inky'    → random target (wanders, occasionally lucky)
+//  'clyde'   → chases if far (> 8 cells), flees to corner if close
+//
+// Difficulty controls:
+//   1 (easy)   → ghosts use random move 60% of the time
+//   2 (medium) → 30% random
+//   3 (hard)   → 10% random (nearly full BFS chase)
+
+function ghostTarget(g) {
+  switch (g.personality) {
+    case 'blinky':
+      // Direct chase
+      return [pac.r, pac.c];
+
+    case 'pinky': {
+      // 4 steps ahead of pac
+      const [pdx, pdy] = [pac.dx, pac.dy];
+      return [pac.r + pdy * 4, pac.c + pdx * 4];
+    }
+
+    case 'inky': {
+      // Random wandering target (full random tile)
+      if (!g._rTarget || Math.random() < 0.05) {
+        let rr, rc;
+        do {
+          rr = Math.floor(Math.random() * rows);
+          rc = Math.floor(Math.random() * cols);
+        } while (maze[rr][rc] === 0);
+        g._rTarget = [rr, rc];
+      }
+      return g._rTarget;
+    }
+
+    case 'clyde': {
+      // Chase if far, flee to own corner if close
+      const dist = Math.abs(g.r - pac.r) + Math.abs(g.c - pac.c);
+      if (dist > 8) return [pac.r, pac.c];
+      return [rows - 2, cols - 2]; // flee to bottom-right corner
+    }
+  }
+  return [pac.r, pac.c];
+}
+
+// Returns the best next move for a ghost (always valid, never null)
+function ghostMove(g) {
+  const FOUR_DIRS = [[0,-1],[0,1],[-1,0],[1,0]];
+
+  // Collect all valid moves (pass-through any open cell — no back-tracking preferred)
+  const valid = FOUR_DIRS.filter(([dc, dr]) => {
+    const nr = g.r + dr, nc = g.c + dc;
+    return nr >= 0 && nr < rows && nc >= 0 && nc < cols && maze[nr][nc] !== 0;
+  });
+
+  // If only one move, take it (no choice — handles dead ends & cul-de-sacs)
+  if (valid.length === 1) return valid[0];
+  if (valid.length === 0) return [0, 0]; // shouldn't happen
+
+  // Frightened mode → random
+  if (pac.powered) {
+    // Flee: pick move that maximises distance from pac
+    return valid.reduce((best, mv) => {
+      const da = Math.hypot(g.c + best[0] - pac.c, g.r + best[1] - pac.r);
+      const db = Math.hypot(g.c + mv[0]  - pac.c, g.r + mv[1]  - pac.r);
+      return db > da ? mv : best;
+    });
+  }
+
+  // Random probability based on difficulty
+  const randomProb = [null, 0.60, 0.30, 0.10][diff];
+  if (Math.random() < randomProb) {
+    // Random walk — but prefer NOT reversing direction when other choices exist
+    const nonReverse = valid.filter(([dc, dr]) => !(dc === -g.dc && dr === -g.dr));
+    const pool = nonReverse.length > 0 ? nonReverse : valid;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  // BFS toward target
+  const [tr, tc] = ghostTarget(g);
+  const clampedTR = Math.max(0, Math.min(rows - 1, tr));
+  const clampedTC = Math.max(0, Math.min(cols - 1, tc));
+
+  const step = bfsStep(g.r, g.c, clampedTR, clampedTC);
+  if (step) {
+    const [fdr, fdc] = step; // fdr=row-delta, fdc=col-delta … wait, let me clarify
+    // bfsStep returns [dr, dc] = [row_delta, col_delta]
+    return [fdc, fdr]; // ghost stores [dc, dr] (column-delta, row-delta)
+  }
+
+  // Fallback: any valid non-reverse move
+  const nonReverse = valid.filter(([dc, dr]) => !(dc === -g.dc && dr === -g.dr));
+  const pool = nonReverse.length > 0 ? nonReverse : valid;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ── Input ───────────────────────────────────────────────────────────────────
+const KEY_MAP = {
+  ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
+  KeyW:[0,-1],    KeyS:[0,1],      KeyA:[-1,0],       KeyD:[1,0],
+  KeyZ:[0,-1],    KeyQ:[-1,0],
+};
+let nextDir = [1, 0];
+window.addEventListener('keydown', e => {
+  const d = KEY_MAP[e.code];
+  if (d) { e.preventDefault(); nextDir = d; }
+});
+
+// ── Start / init ─────────────────────────────────────────────────────────────
+function startGame(d) {
+  const music = document.getElementById('bgMusic');
+music.currentTime = 0;
+music.play();
+  diff = d; score = 0; lives = 3; playing = true;
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('hud').style.display  = 'flex';
+  canvas.style.display = 'block';
+  initLevel();
+  if (animId) cancelAnimationFrame(animId);
+  lastT = 0;
+  loop();
+}
+
+function initLevel() {
+  maze = buildMaze();
+
+  // Dots & power pellets
+  dots  = [];
+  power = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if      (maze[r][c] === 1) dots.push({ r, c });
+      else if (maze[r][c] === 3) power.push({ r, c, active: true });
+    }
+  }
+
+  // Pac-Man starts center
+  let pr = Math.floor(rows / 2), pc = Math.floor(cols / 2);
+  while (maze[pr][pc] === 0) { pr++; pc++; } // nudge onto open cell
+  pac = { r: pr, c: pc, dx: 1, dy: 0, t: 0, mouth: 0.25, mdir: 1 };
+
+  // Four ghosts — one of each personality, start in corners
+  const corners = [
+    [1,       1,       '#ff4466', 'blinky'],
+    [1,       cols-2,  '#ff8844', 'pinky' ],
+    [rows-2,  1,       '#44ccff', 'inky'  ],
+    [rows-2,  cols-2,  '#ff44cc', 'clyde' ],
+  ];
+  ghosts = corners.map(([r, c, color, personality]) => ({
+    r, c, dc: 0, dr: 1,   // dc=col-delta, dr=row-delta
+    t: 0, color, personality,
+    eaten: false,
+    _rTarget: null,
+  }));
+
+  nextDir   = [1, 0];
+  powerTimer = 0;
+  pac.powered = false;
+}
+
+// ── Game loop ────────────────────────────────────────────────────────────────
+const SPEEDS = [0, 5, 7, 9]; // steps/sec per difficulty
+
+function loop(t = 0) {
+  if (!playing) return;
+  const dt = Math.min((t - lastT) / 1000, 0.05);
+  lastT = t;
+  update(dt);
+  draw();
+  animId = requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  if (!playing) return;
+  const spd = SPEEDS[diff] * dt;
+
+  // ── Pac-Man movement ──────────────────────────────────────
+  pac.t += spd;
+  if (pac.t >= 1) {
+    pac.t = 0;
+    // Try to turn
+    const [ndx, ndy] = nextDir;
+    const tr = pac.r + ndy, tc = pac.c + ndx;
+    if (tr >= 0 && tr < rows && tc >= 0 && tc < cols && maze[tr][tc] !== 0) {
+      pac.dx = ndx; pac.dy = ndy;
+    }
+    // Move forward
+    const mr = pac.r + pac.dy, mc = pac.c + pac.dx;
+    if (mr >= 0 && mr < rows && mc >= 0 && mc < cols && maze[mr][mc] !== 0) {
+      pac.r = mr; pac.c = mc;
+      // Tunnel wrap
+      if (pac.c < 0) pac.c = cols - 1;
+      if (pac.c >= cols) pac.c = 0;
+    }
+    // Eat dot
+    const di = dots.findIndex(d => d.r === pac.r && d.c === pac.c);
+    if (di !== -1) { dots.splice(di, 1); score += 10; }
+    // Eat power pellet
+    const pi = power.findIndex(p => p.r === pac.r && p.c === pac.c && p.active);
+    if (pi !== -1) {
+      power[pi].active = false;
+      score += 50;
+      pac.powered = true;
+      powerTimer = 8 / diff;
+      ghosts.forEach(g => { g.eaten = false; }); // re-activate eaten ghosts on new power
+    }
+    // Level complete
+    if (dots.length === 0 && power.every(p => !p.active)) {
+      score += 500;
+      initLevel();
+      return;
+    }
+  }
+  // Mouth animation
+  pac.mouth += pac.mdir * dt * 3;
+  if (pac.mouth > 0.4 || pac.mouth < 0.05) pac.mdir *= -1;
+
+  // Power timer
+  if (pac.powered) {
+    powerTimer -= dt;
+    if (powerTimer <= 0) { pac.powered = false; }
+  }
+
+  // ── Ghosts ────────────────────────────────────────────────
+  ghosts.forEach(g => {
+    if (g.eaten) return;
+
+    g.t += spd * (pac.powered ? 0.45 : 1);
+    if (g.t >= 1) {
+      g.t = 0;
+
+      // Pick next move via AI
+      const [dc, dr] = ghostMove(g);
+      const nr = g.r + dr, nc = g.c + dc;
+
+      // Safety: only move if target cell is open
+      if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && maze[nr][nc] !== 0) {
+        g.dc = dc; g.dr = dr;
+        g.r  = nr; g.c  = nc;
+      } else {
+        // Forced: pick any valid neighbour (handles rare edge cases)
+        for (const [fdc, fdr] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+          const fnr = g.r + fdr, fnc = g.c + fdc;
+          if (fnr >= 0 && fnr < rows && fnc >= 0 && fnc < cols && maze[fnr][fnc] !== 0) {
+            g.dc = fdc; g.dr = fdr; g.r = fnr; g.c = fnc; break;
+          }
+        }
+      }
+
+      // Collision with Pac
+      if (g.r === pac.r && g.c === pac.c) {
+        if (pac.powered) { g.eaten = true; score += 200; }
+        else             { loseLife(); }
+      }
+    }
+  });
+
+  // HUD
+  document.getElementById('hSc').textContent = score;
+  document.getElementById('hLv').textContent = lives;
+  if (score > hiScore) { hiScore = score; document.getElementById('hHi').textContent = hiScore; }
+}
+
+// ── Lose a life ───────────────────────────────────────────────────────────────
+function loseLife() {
+  lives--;
+  if (lives <= 0) { gameover(); return; }
+  // Reset pac & ghost positions
+  let pr = Math.floor(rows / 2), pc = Math.floor(cols / 2);
+  while (maze[pr][pc] === 0) { pr++; pc++; }
+  pac.r = pr; pac.c = pc; pac.dx = 1; pac.dy = 0;
+  pac.powered = false; powerTimer = 0;
+  const corners = [[1,1],[1,cols-2],[rows-2,1],[rows-2,cols-2]];
+  ghosts.forEach((g, i) => {
+    g.r = corners[i][0]; g.c = corners[i][1];
+    g.dc = 0; g.dr = 1; g.t = 0; g.eaten = false;
+  });
+}
+
+// ── Draw ──────────────────────────────────────────────────────────────────────
+function draw() {
+  ctx.fillStyle = '#06060e';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Walls
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (maze[r][c] === 0) {
+        ctx.fillStyle   = '#0c1028';
+        ctx.fillRect(c*CS, r*CS, CS, CS);
+        ctx.strokeStyle = '#111830'; ctx.lineWidth = 0.5;
+        ctx.strokeRect(c*CS, r*CS, CS, CS);
+      }
+    }
+  }
+
+  // Dots
+  ctx.fillStyle = '#334455';
+  dots.forEach(d => {
+    ctx.beginPath();
+    ctx.arc(d.c*CS + CS/2, d.r*CS + CS/2, 2, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Power pellets (blinking when Pac is powered)
+  power.forEach(p => {
+    if (!p.active) return;
+    const blink = pac.powered && powerTimer < 2 && Math.floor(powerTimer * 4) % 2 === 0;
+    ctx.save();
+    ctx.shadowColor = '#ffcc00'; ctx.shadowBlur = 12;
+    ctx.fillStyle   = blink ? '#884400' : '#ffcc00';
+    ctx.beginPath();
+    ctx.arc(p.c*CS + CS/2, p.r*CS + CS/2, 5, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Pac-Man
+  const px = pac.c*CS + CS/2, py = pac.r*CS + CS/2;
+  const angle = Math.atan2(pac.dy, pac.dx);
+  const m = pac.mouth * Math.PI;
+  ctx.save();
+  ctx.shadowColor = '#ffcc00'; ctx.shadowBlur = 16;
+  ctx.fillStyle   = '#ffcc00';
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.arc(px, py, CS/2 - 1, angle + m, angle + Math.PI*2 - m);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Ghosts
+  ghosts.forEach(g => {
+    if (g.eaten) return;
+    const gx = g.c*CS + CS/2, gy = g.r*CS + CS/2;
+    const R = CS/2 - 1;
+
+    let col;
+    if (pac.powered) {
+      const warning = powerTimer < 2 && Math.floor(powerTimer * 4) % 2 === 0;
+      col = warning ? '#ffffff' : '#2244ff';
+    } else {
+      col = g.color;
+    }
+
+    ctx.save();
+    ctx.shadowColor = col; ctx.shadowBlur = 12;
+    ctx.fillStyle   = col;
+
+    // Body — dome + wavy bottom
+    ctx.beginPath();
+    ctx.arc(gx, gy - 2, R, Math.PI, 0); // dome
+    ctx.lineTo(gx + R, gy + R);
+    // wavy bottom (3 bumps)
+    const bumpW = (2 * R) / 3;
+    for (let i = 2; i >= 0; i--) {
+      const bx = gx + R - (i + 0.5) * bumpW;
+      const by = gy + R - (i % 2 === 0 ? 4 : 0);
+      ctx.lineTo(bx, by);
+    }
+    ctx.lineTo(gx - R, gy + R);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eyes (white sclera + dark pupil)
+    if (!pac.powered) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(gx - R*0.3, gy - R*0.1, R*0.28, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(gx + R*0.3, gy - R*0.1, R*0.28, 0, Math.PI*2); ctx.fill();
+      // pupils point toward Pac
+      const ex = Math.sign(pac.c - g.c), ey = Math.sign(pac.r - g.r);
+      ctx.fillStyle = '#06060e';
+      ctx.beginPath(); ctx.arc(gx - R*0.3 + ex*R*0.12, gy - R*0.1 + ey*R*0.12, R*0.14, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(gx + R*0.3 + ex*R*0.12, gy - R*0.1 + ey*R*0.12, R*0.14, 0, Math.PI*2); ctx.fill();
+    } else {
+      // Scared face
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.arc(gx - R*0.3, gy - R*0.1, R*0.18, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(gx + R*0.3, gy - R*0.1, R*0.18, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+// ── Game over ────────────────────────────────────────────────────────────────
+function gameover() {
+  document.getElementById('bgMusic').pause();
+  playing = false;
+  cancelAnimationFrame(animId);
+  if (score > hiScore) hiScore = score;
+  AUTH.showModal(score, '#ffcc00', 'pacman', function() {
+    skipSave();
+  });
+}
+
+function skipSave(){} // compat
+
+window.addEventListener('resize', () => {
+  if (playing) initLevel();
+});
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

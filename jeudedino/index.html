@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🦖DINO RUN</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #060610; }
+  #gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+  .modal-bg {
+    display: none; position: fixed; inset: 0;
+    background: #000000cc; backdrop-filter: blur(4px);
+    z-index: 100; align-items: center; justify-content: center;
+  }
+  .modal-bg.active { display: flex; }
+  .modal {
+    background: #0d0d0d; border: 2px solid #00ff88;
+    box-shadow: 0 0 40px #00ff8840;
+    padding: 2.5rem 3rem; text-align: center; min-width: 360px;
+    font-family: 'Press Start 2P', monospace;
+  }
+  .modal h2 { font-size: 0.9rem; color: #00ff88; text-shadow: 0 0 15px #00ff8880; margin-bottom: 0.4rem; }
+  .modal .sc { font-size: 0.55rem; color: #555; margin-bottom: 1.4rem; }
+  .modal input {
+    width: 100%; background: #111; border: 2px solid #333; color: #00ff88;
+    font-family: 'Press Start 2P', monospace; font-size: 0.65rem;
+    padding: 0.75rem; text-align: center; outline: none; margin-bottom: 1rem;
+    transition: border-color 0.2s;
+  }
+  .modal input:focus { border-color: #00ff88; }
+  .modal-btns { display: flex; gap: 0.8rem; }
+  .modal-btns button {
+    flex: 1; background: none; border: 2px solid #333; color: #666;
+    font-family: 'Press Start 2P', monospace; font-size: 0.42rem;
+    padding: 0.75rem; cursor: pointer; transition: all 0.2s;
+  }
+  .modal-btns button.p { border-color: #00ff88; color: #00ff88; }
+  .modal-btns button:hover { background: #1a1a1a; }
+  .modal-btns button.p:hover { background: #00ff8818; }
+  .modal .msg { font-size: 0.4rem; color: #444; margin-top: 1rem; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+
+// â”€â”€ Virtual coordinate space â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// All game logic runs in virtual 1000Ã—340 px.
+// We scale+center to fill the window.
+const VW = 1000, VH = 340;
+let scale = 1, offX = 0, offY = 0;
+
+function resizeCanvas() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const sw = canvas.width  / VW;
+  const sh = canvas.height / VH;
+  scale = Math.min(sw, sh);
+  offX  = (canvas.width  - VW * scale) / 2;
+  offY  = (canvas.height - VH * scale) / 2;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Draw all game content in virtual space
+function withVirtual(fn) {
+  ctx.save();
+  ctx.translate(offX, offY);
+  ctx.scale(scale, scale);
+  fn();
+  ctx.restore();
+}
+
+// â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const GGROUND = VH - 55;     // y of ground line (virtual)
+const DBASE   = GGROUND;     // y anchor = feet of standing dino
+
+// Dino sizes (virtual px)
+const DSW = 36, DSH = 44;   // stand: width, height
+const DDW = 50, DDH = 24;   // duck:  width, height
+
+// Ptero size
+const PTW = 38, PTH = 18;
+
+// â”€â”€ Day / Night â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+let dayPhase = 0, dayTimer = 0;
+const DAY_CYCLE = 1500;
+
+function getDayFactor() { return 0.5 - 0.5 * Math.cos(dayPhase * Math.PI * 2); }
+function lerpHex(a, b, t) {
+  const h = s => parseInt(s,16);
+  const r = n => Math.round(n);
+  return `rgb(${r(h(a.slice(1,3))*(1-t)+h(b.slice(1,3))*t)},${r(h(a.slice(3,5))*(1-t)+h(b.slice(3,5))*t)},${r(h(a.slice(5,7))*(1-t)+h(b.slice(5,7))*t)})`;
+}
+
+// â”€â”€ Game state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+let state = 'idle'; // idle | running | dead
+let score = 0, hiScore = 0, frame = 0, speed = 5, jumpCount = 0;
+
+// â”€â”€ Dino â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const dino = {
+  x: 70, y: DBASE, vy: 0,
+  gravity: 1.1, jumpForce: -18,
+  onGround: true, ducking: false, legFrame: 0,
+  get h() { return (this.ducking && this.onGround) ? DDH : DSH; },
+  get w() { return (this.ducking && this.onGround) ? DDW : DSW; },
+};
+
+// â”€â”€ Obstacles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const CACTUS_TYPES = [
+  { w:13, h:30 }, { w:18, h:42 }, { w:11, h:24 }, { w:32, h:28 },
+];
+
+/*  Ptero flyH = gap between ground line and BOTTOM of ptero.
+    0   â†’ bottom touches ground  â†’ player must DUCK (cannot jump: ptero body is at run height)
+    28  â†’ mid height              â†’ can jump OR duck
+    DSH+4 â†’ above dino standing   â†’ safe to run under
+*/
+const PTERO_TYPES = [
+  { flyH: 0       },   // ground level  â€“ must duck
+  { flyH: 28      },   // mid           â€“ jump or duck
+  { flyH: DSH + 4 },   // high          â€“ run under freely
+];
+
+let obstacles = [], obstacleTimer = 0, nextObstacleIn = 120, doubleBirdCD = 0;
+
+function makePtero(x, flyH, animOffset) {
+  return {
+    kind:'ptero', animT: animOffset || 0,
+    x, w: PTW, h: PTH,
+    // y = top of the ptero sprite
+    y: DBASE - flyH - PTH,
+    flyH,
+  };
+}
+
+function makeCactus(x, type) {
+  return {
+    kind:'cactus', animT: 0,
+    x, w: type.w, h: type.h,
+    y: DBASE - type.h,
+  };
+}
+
+/*  Double-bird trap:
+    - Bottom bird: flyH=0  (ground level) â†’ MUST duck
+    - Top bird: flyH = DSH+6 = sits just above where the dino's head is when standing
+      â†’ if you try to jump, your head hits it
+    Together: the only safe action is to duck and stay ducked.
+*/
+function spawnDoubleBirdTrap() {
+  const x = VW + 40;
+  obstacles.push(makePtero(x,      0,        0  )); // low  â€” duck required
+  obstacles.push(makePtero(x + 6,  DSH + 6,  18 )); // high â€” blocks jump
+}
+
+function spawnObstacle() {
+  // Chance of double-bird trap (not too early, not too often)
+  if(score > 80 && doubleBirdCD <= 0 && Math.random() < 0.20) {
+    spawnDoubleBirdTrap();
+    doubleBirdCD = 5;
+    return;
+  }
+  doubleBirdCD = Math.max(0, doubleBirdCD - 1);
+
+  if(Math.random() < 0.45) {
+    const t = CACTUS_TYPES[Math.floor(Math.random() * CACTUS_TYPES.length)];
+    obstacles.push(makeCactus(VW + 30, t));
+  } else {
+    const t = PTERO_TYPES[Math.floor(Math.random() * PTERO_TYPES.length)];
+    obstacles.push(makePtero(VW + 30, t.flyH, 0));
+  }
+}
+
+// â”€â”€ Clouds & Stars â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+let clouds = [], stars = [];
+for(let i = 0; i < 80; i++)
+  stars.push({ x:Math.random()*VW, y:Math.random()*(GGROUND-10), s:Math.random()*1.2+0.3, b:Math.random() });
+function spawnCloud() {
+  clouds.push({ x:VW+60, y:Math.random()*(GGROUND*0.5)+10, w:Math.random()*65+35, h:Math.random()*12+7 });
+}
+spawnCloud(); spawnCloud(); spawnCloud();
+
+// â”€â”€ Particles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+let particles = [];
+function spawnParticles(x, y, color, n=7) {
+  for(let i=0;i<n;i++)
+    particles.push({ x, y, vx:(Math.random()-0.5)*6, vy:(Math.random()-0.5)*6-1, life:1, color, s:Math.random()*3+1.5 });
+}
+
+// â”€â”€ Input â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function doJump() {
+  if(jumpCount < 2) {
+    dino.vy = dino.jumpForce - jumpCount * 2;
+    dino.onGround = false;
+    jumpCount++;
+    spawnParticles(dino.x + 10, DBASE, '#00ff88', 5);
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if(document.getElementById('_auth_ov')&&document.getElementById('_auth_ov').classList.contains('on'))return;
+  if(['Space','ArrowUp'].includes(e.code)) {
+    e.preventDefault();
+    if(state !== 'running') startGame(); else doJump();
+  }
+  if(e.code === 'ArrowDown' && state === 'running') dino.ducking = true;
+});
+document.addEventListener('keyup', e => { if(e.code === 'ArrowDown') dino.ducking = false; });
+canvas.addEventListener('click', () => { if(document.getElementById('_auth_ov')&&document.getElementById('_auth_ov').classList.contains('on'))return; if(state !== 'running') startGame(); else doJump(); });
+
+// â”€â”€ Game control â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function startGame() {
+  state='running'; score=0; speed=5; frame=0;
+  obstacles=[]; obstacleTimer=0; nextObstacleIn=120; doubleBirdCD=0;
+  dino.y=DBASE; dino.vy=0; dino.onGround=true; jumpCount=0; dino.ducking=false;
+  particles=[];
+  }
+
+function die() {
+  state = 'dead';
+  if(score > hiScore) hiScore = score;
+  spawnParticles(dino.x+18, dino.y-20, '#ff3366', 14);
+          
+  AUTH.showModal(Math.floor(score), '#00ff88', 'jeudedino', function() {
+    // modal fermée
+  });
+}
+
+function skipSave(){} // compat
+
+// â”€â”€ Update â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function update() {
+  if(state !== 'running') return;
+  frame++;
+  score += 0.1;
+  speed = 5 + Math.floor(score / 200) * 0.4;
+  dayTimer++;
+  dayPhase = (dayTimer / (DAY_CYCLE * 2)) % 1;
+
+  // Dino physics
+  dino.vy += dino.gravity;
+  dino.y  += dino.vy;
+  if(dino.y >= DBASE) { dino.y=DBASE; dino.vy=0; dino.onGround=true; jumpCount=0; }
+  else                { dino.onGround = false; }
+
+  // Spawn
+  obstacleTimer++;
+  if(obstacleTimer >= nextObstacleIn) {
+    spawnObstacle();
+    obstacleTimer = 0;
+    const base = Math.max(55, 95 - score/100);
+    nextObstacleIn = Math.floor(Math.random()*base + base*0.5);
+  }
+
+  // Move & collide
+  const MG = 5;
+  const dinoTop   = dino.y - dino.h;
+  const dinoBot   = dino.y;
+  const dinoLeft  = dino.x + MG;
+  const dinoRight = dino.x + dino.w - MG;
+
+  for(let i = obstacles.length-1; i >= 0; i--) {
+    const o = obstacles[i];
+    o.x -= speed; o.animT++;
+    if(o.x < -90) { obstacles.splice(i,1); continue; }
+
+    if(dinoLeft  < o.x+o.w-MG &&
+       dinoRight > o.x+MG     &&
+       dinoTop   < o.y+o.h-MG &&
+       dinoBot   > o.y+MG     ) { die(); return; }
+  }
+
+  // Clouds
+  for(let i=clouds.length-1;i>=0;i--) { clouds[i].x -= speed*0.18; if(clouds[i].x<-150) clouds.splice(i,1); }
+  if(Math.random()<0.004) spawnCloud();
+
+  // Particles
+  for(let i=particles.length-1;i>=0;i--) {
+    const p=particles[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=0.15; p.life-=0.04;
+    if(p.life<=0) particles.splice(i,1);
+  }
+
+  stars.forEach(s=>{ s.b+=(Math.random()-0.5)*0.07; s.b=Math.max(0,Math.min(1,s.b)); });
+}
+
+// â”€â”€ Draw â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function drawBg() {
+  const n = getDayFactor();
+  const s1 = n<0.5 ? lerpHex('#87CEEB','#0a0a18',n*2) : lerpHex('#0a0a18','#000005',(n-0.5)*2);
+  const s2 = n<0.5 ? lerpHex('#d4eaff','#0a0a0a',n*2) : lerpHex('#0a0a0a','#000010',(n-0.5)*2);
+  const g = ctx.createLinearGradient(0,0,0,GGROUND);
+  g.addColorStop(0,s1); g.addColorStop(1,s2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+
+  // Sun / Moon
+  const cx=VW*0.78, cy=28;
+  if(n<0.3||n>0.7) {
+    const a = n<0.5 ? 1-n*2 : (n-0.7)/0.3;
+    ctx.save(); ctx.globalAlpha=Math.max(0,a);
+    ctx.shadowColor='#ffe87c'; ctx.shadowBlur=22; ctx.fillStyle='#ffe87c';
+    ctx.beginPath(); ctx.arc(cx,cy,13,0,Math.PI*2); ctx.fill(); ctx.restore();
+  } else {
+    const a = Math.min(1,(n-0.4)*5);
+    ctx.save(); ctx.globalAlpha=Math.max(0,a);
+    ctx.shadowColor='#cce8ff'; ctx.shadowBlur=16; ctx.fillStyle='#d8eeff';
+    ctx.beginPath(); ctx.arc(cx,cy,11,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=s1; ctx.beginPath(); ctx.arc(cx+5,cy-3,9,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Stars
+  const sa = Math.pow(n,1.5);
+  stars.forEach(s=>{
+    ctx.save(); ctx.globalAlpha=s.b*sa*0.85;
+    ctx.fillStyle='#fff'; ctx.fillRect(s.x,s.y,s.s,s.s); ctx.restore();
+  });
+
+  // Clouds
+  clouds.forEach(c=>{
+    ctx.save(); ctx.globalAlpha=n>0.5?0.07:0.10;
+    ctx.fillStyle=n>0.5?'#aaccff':'#cce0ff';
+    ctx.beginPath(); ctx.ellipse(c.x,c.y,c.w/2,c.h/2,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(c.x+c.w*0.2,c.y-c.h*0.4,c.w*0.3,c.h*0.55,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawGround() {
+  const n = getDayFactor();
+  ctx.fillStyle=n>0.5?'#182818':'#181818';
+  ctx.fillRect(0,GGROUND,VW,VH-GGROUND);
+  ctx.strokeStyle=n>0.5?'#2a3a2a':'#1e1e1e'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(0,GGROUND); ctx.lineTo(VW,GGROUND); ctx.stroke();
+  ctx.fillStyle=n>0.5?'#283828':'#1c1c1c';
+  for(let i=0;i<32;i++){
+    const gx=((i*45-frame*(speed*0.32))%(VW+45)+VW+45)%(VW+45);
+    ctx.fillRect(gx,GGROUND+4,i%3===0?7:4,1.5);
+  }
+}
+
+function drawDino() {
+  const duck = dino.ducking && dino.onGround;
+  const dh=dino.h, dw=dino.w, top=dino.y-dh, x=dino.x;
+  const n=getDayFactor(), dc=n>0.6?'#00ddff':'#00ff88';
+  ctx.save(); ctx.shadowColor=dc; ctx.shadowBlur=12; ctx.fillStyle=dc;
+
+  if(duck) {
+    ctx.fillRect(x,      top+3,  dw,    15); // body
+    ctx.fillRect(x+14,   top,    dw-14,  9); // head
+    ctx.fillRect(x+dw-2, top+5,  9,      4); // snout
+    ctx.fillStyle='#060610'; ctx.fillRect(x+dw-3,top+2,4,3); ctx.fillStyle=dc;
+    ctx.fillRect(x,      top+13, 5,      4); // tail
+    ctx.fillRect(x+14,   top+18, 5,      6); // leg L
+    ctx.fillRect(x+24,   top+18, 5,      6); // leg R
+  } else {
+    ctx.fillRect(x+4,  top+13, 26, 21); // body
+    ctx.fillRect(x+10, top,    22, 16); // head
+    ctx.fillRect(x+28, top+9,  9,   5); // snout
+    ctx.fillStyle='#060610'; ctx.fillRect(x+29,top+3,4,4); ctx.fillStyle=dc;
+    ctx.fillRect(x,    top+16, 7,   9); // tail
+    ctx.fillRect(x-3,  top+21, 5,   5); // tail tip
+    ctx.fillRect(x+12, top+18, 7,   4); // arm
+    if(dino.onGround) dino.legFrame=Math.floor(frame/6)%2;
+    if(dino.legFrame===0){ ctx.fillRect(x+8,top+34,7,8); ctx.fillRect(x+17,top+30,7,5); }
+    else                 { ctx.fillRect(x+8,top+30,7,5); ctx.fillRect(x+17,top+34,7,8); }
+  }
+  ctx.restore();
+}
+
+function drawCactus(o) {
+  const n=getDayFactor(), c=n>0.5?'#cc2244':'#ff3366';
+  const cx=o.x+o.w/2;
+  ctx.save(); ctx.shadowColor=c; ctx.shadowBlur=9; ctx.fillStyle=c;
+  ctx.fillRect(cx-3.5,o.y,7,o.h);
+  ctx.fillRect(o.x,o.y+o.h*0.35,o.w,5);
+  ctx.fillRect(o.x,o.y+o.h*0.35-7,5,9);
+  ctx.fillRect(o.x+o.w-5,o.y+o.h*0.35-5,5,7);
+  ctx.fillStyle='#060610'; ctx.fillRect(cx-1.5,o.y+4,3,o.h-8);
+  ctx.restore();
+}
+
+function drawPtero(o) {
+  const n=getDayFactor(), c=n>0.5?'#aa1144':'#dd2255';
+  const wing=Math.sin(o.animT*0.2)*6;
+  const cx=o.x+o.w/2, cy=o.y+o.h/2;
+  ctx.save(); ctx.shadowColor=c; ctx.shadowBlur=7; ctx.fillStyle=c;
+  ctx.fillRect(o.x,    cy-wing-1, o.w*0.38, 5); // left wing
+  ctx.fillRect(o.x,    cy-wing-6, 5,        8); // left wingtip
+  ctx.fillRect(cx+4,   cy-wing-1, o.w*0.38, 5); // right wing
+  ctx.fillRect(o.x+o.w-5,cy-wing-4,5,       6); // right wingtip
+  ctx.fillRect(cx-6,   cy-5,      12,       8); // body
+  ctx.fillRect(cx+6,   cy-1,      8,        3); // beak
+  ctx.fillStyle='#060610'; ctx.fillRect(cx+3,cy-4,3,3); // eye
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach(p=>{
+    ctx.save(); ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color; ctx.shadowColor=p.color; ctx.shadowBlur=5;
+    ctx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s);
+    ctx.restore();
+  });
+}
+
+function drawHUD() {
+  const sc = Math.floor(score).toString().padStart(5,'0');
+  const hi = Math.floor(hiScore).toString().padStart(5,'0');
+  ctx.save();
+  ctx.textBaseline='top';
+  ctx.font='bold 10px "Press Start 2P",monospace';
+
+  // â”€â”€ HI score â€” top left â”€â”€
+  ctx.fillStyle='#2a2a2a';
+  ctx.fillText('HI',14,12);
+  ctx.fillStyle='#3a3a3a';
+  ctx.fillText(hi,35,12);
+
+  // â”€â”€ Score â€” top right â”€â”€
+  ctx.textAlign='right';
+  ctx.fillStyle='#00ff88';
+  ctx.shadowColor='#00ff88'; ctx.shadowBlur=8;
+  ctx.fillText('SCORE '+sc, VW-14, 12);
+  ctx.shadowBlur=0;
+
+  // â”€â”€ Speed bar â€” bottom center â”€â”€
+  const bw=VW*0.28, bh=2, bx=VW*0.36, by=VH-6;
+  ctx.fillStyle='#111'; ctx.fillRect(bx,by,bw,bh);
+  ctx.fillStyle='#00ff88'; ctx.shadowColor='#00ff88'; ctx.shadowBlur=6;
+  ctx.fillRect(bx,by,bw*Math.min(1,(speed-5)/8),bh);
+  ctx.shadowBlur=0;
+  ctx.restore();
+}
+
+function drawOverlay() {
+  if(state==='idle') {
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,0.48)'; ctx.fillRect(0,0,VW,VH);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='bold 17px "Press Start 2P",monospace';
+    ctx.fillStyle='#00ff88'; ctx.shadowColor='#00ff88'; ctx.shadowBlur=20;
+    ctx.fillText('🦖  DINO RUN', VW/2, VH/2-14);
+    ctx.shadowBlur=0;
+    ctx.font='7px "Press Start 2P",monospace';
+    ctx.fillStyle=Math.floor(Date.now()/600)%2===0?'#444':'#222';
+    ctx.fillText('ESPACE  /  ⬆️  /  CLIC', VW/2, VH/2+12);
+    ctx.restore();
+  }
+  // Bottom hint
+  ctx.save();
+  ctx.font='5.5px "Press Start 2P",monospace';
+  ctx.textBaseline='bottom'; ctx.textAlign='left';
+  ctx.fillStyle='#1c1c1c';
+  ctx.fillText('SAUTER: ESPACE / ⬆️ / CLIC     ACCROUPIR: ⬇️     DOUBLE SAUT ⬆️⬆️', 14, VH-9);
+  ctx.restore();
+}
+
+// â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function render() {
+  ctx.fillStyle='#060610';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  withVirtual(() => {
+    drawBg();
+    drawGround();
+    drawParticles();
+    obstacles.forEach(o => o.kind==='cactus' ? drawCactus(o) : drawPtero(o));
+    if(state!=='idle') drawDino();
+    const n=getDayFactor();
+    if(n>0.05){ ctx.save(); ctx.globalAlpha=n*0.1; ctx.fillStyle='#000020'; ctx.fillRect(0,0,VW,VH); ctx.restore(); }
+    drawHUD();
+    drawOverlay();
+  });
+}
+
+// â”€â”€ Loop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function loop() { update(); render(); requestAnimationFrame(loop); }
+loop();
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

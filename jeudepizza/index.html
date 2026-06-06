@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu de Pizza</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;min-height:100vh;background:#06060e;font-family:'Syne','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;padding:1rem 1rem 5rem;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#ffdd440a 1px,transparent 1px),linear-gradient(90deg,#ffdd440a 1px,transparent 1px);background-size:36px 36px;pointer-events:none;}
+h1{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:clamp(.7rem,2.5vw,1.1rem);color:#ffdd44;text-shadow:0 0 20px #ffdd4460;margin:1rem 0 .4rem;text-align:center;}
+/* Force emoji font partout où il y en a */
+.emoji{font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;}
+
+/* HUD */
+.hud{display:flex;gap:1rem;font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.42rem;color:#333;margin-bottom:.6rem;flex-wrap:wrap;justify-content:center;}
+.hud span{color:#ffdd44;}
+.hud .progress{color:#333;}
+.hud .progress b{color:#00ff88;}
+
+/* Level banner */
+#lvBanner{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.7rem;color:#00ff88;text-align:center;margin-bottom:.5rem;text-shadow:0 0 12px #00ff8860;min-height:1.2rem;}
+
+/* Menu */
+#menu-section{display:flex;flex-direction:column;align-items:center;gap:.9rem;margin-top:1rem;}
+.mbtn{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.52rem;padding:.9rem 2rem;border:2px solid #3a3408;border-radius:8px;background:#1a1804;color:#ffdd44;cursor:pointer;min-width:200px;transition:all .2s;}
+.mbtn:hover{border-color:#ffdd44;background:#2a2808;box-shadow:0 0 20px #ffdd4430;}
+.mbtn.sec{color:#444;border-color:#1a1a1a;background:#0c0c0c;font-size:.42rem;}
+.mbtn.sec:hover{color:#888;border-color:#333;}
+
+/* Game */
+#game-section{display:none;width:100%;max-width:560px;}
+.hearts{font-size:1rem;font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;text-align:center;letter-spacing:4px;margin-bottom:.5rem;}
+
+/* Progress bar to next level */
+.level-progress{background:#0c0c1a;border:1px solid #1a1a3a;border-radius:4px;height:10px;overflow:hidden;margin-bottom:.8rem;}
+.level-fill{height:100%;background:linear-gradient(90deg,#00ff88,#ffdd44);box-shadow:0 0 8px #00ff8860;transition:width .4s ease;border-radius:4px;}
+
+/* Orders */
+.orders-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:.8rem;min-height:80px;}
+.order-card{background:#0c0c1a;border:2px solid #1a1a3a;border-radius:8px;padding:9px 11px;min-width:100px;position:relative;transition:border-color .3s;}
+.order-card.urgent{border-color:#ff4466;box-shadow:0 0 10px #ff446640;animation:urgentPulse 1s step-end infinite;}
+@keyframes urgentPulse{50%{border-color:#ff446688;}}
+.order-name{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.3rem;color:#888;margin-bottom:4px;}
+.order-toppings{font-size:.85rem;font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;margin-bottom:4px;}
+.pizza-preview{font-size:2.2rem;font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;text-align:center;margin-bottom:10px;min-height:46px;letter-spacing:2px;}
+.order-timer{height:4px;background:#ff4466;transition:width .5s;border-radius:2px;}
+
+/* Builder */
+.builder{background:#0c0c1a;border:1px solid #1a1a3a;border-radius:10px;padding:12px;margin-bottom:.8rem;}
+.builder-title{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.35rem;color:#555;margin-bottom:10px;letter-spacing:.1em;}
+
+.toppings-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px;}
+.topping-btn{aspect-ratio:1;font-size:1.2rem;font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;background:#0a0a18;border:2px solid #1a1a2a;border-radius:6px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;}
+.topping-btn:hover{border-color:#ffdd44;transform:scale(1.08);}
+.topping-btn.active{border-color:#ffdd44;background:#1a1a08;box-shadow:0 0 8px #ffdd4440;}
+.action-row{display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap;}
+.abtn{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.42rem;padding:.7rem 1.2rem;border:2px solid #1a1a3a;background:none;color:#555;cursor:pointer;border-radius:4px;transition:all .2s;}
+.abtn.deliver{border-color:#ffdd44;color:#ffdd44;}
+.abtn.deliver:hover{background:#ffdd4415;}
+.abtn:hover{border-color:#888;color:#888;}
+
+/* Feedback */
+.feedback{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.48rem;text-align:center;min-height:1.4rem;transition:opacity .3s;}
+.feedback.ok{color:#00ff88;}.feedback.fail{color:#ff4466;}
+
+/* Modal (game over + win level) */
+.modal-bg{display:none;position:fixed;inset:0;background:#000000bb;backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;}
+.modal-bg.active{display:flex;}
+.modal{background:#0d0d08;border:2px solid #ffdd44;box-shadow:0 0 40px #ffdd4430;padding:2.5rem;text-align:center;min-width:320px;}
+.modal h2{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.9rem;color:#ffdd44;margin-bottom:.4rem;}
+.modal .sc{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.52rem;color:#444;margin-bottom:1.2rem;line-height:2;}
+.modal input{width:100%;background:#111;border:2px solid #2a2a08;color:#ffdd44;font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.6rem;padding:.75rem;text-align:center;outline:none;margin-bottom:1rem;transition:border-color .2s;}
+.modal input:focus{border-color:#ffdd44;}
+.modal-btns{display:flex;gap:.8rem;}
+.modal-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#444;font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.42rem;padding:.75rem;cursor:pointer;transition:all .2s;}
+.modal-btns button.p{border-color:#ffdd44;color:#ffdd44;}
+.modal-btns button.p:hover{background:#ffdd4415;}
+.modal-btns button:hover{background:#111;}
+.modal .msg{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.38rem;color:#333;margin-top:1rem;}
+.modal .next-btn{font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.48rem;padding:.9rem 2rem;border:2px solid #00ff88;background:none;color:#00ff88;cursor:pointer;width:100%;margin-top:.8rem;transition:all .2s;}
+.modal .next-btn:hover{background:#00ff8815;}
+.back{position:fixed;bottom:14px;left:14px;font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.38rem;color:#222;text-decoration:none;border:1px solid #111;padding:.5rem .9rem;border-radius:6px;}
+.back:hover{color:#555;border-color:#333;}
+</style>
+</head>
+<body>
+<h1><span style="font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif">🍕</span> PIZZA</h1>
+
+<!-- HUD (visible during game) -->
+<div class="hud" id="hudBar" style="display:none">
+  NIVEAU <span id="lvDisp">1</span>
+  &nbsp; LIVRÉ <span id="delDisp">0</span>/<span id="targetDisp">5</span>
+  &nbsp; SCORE <span id="scDisp">0</span>
+  &nbsp; ❤️ <span id="livesDisp">3</span>
+</div>
+<div id="lvBanner"></div>
+
+<div id="menu-section">
+  <div style="font-family:'Press Start 2P','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',monospace;font-size:.36rem;color:#444;text-align:center;line-height:2.2;margin-bottom:.5rem">
+    Compose la pizza commandée<br>et livre-la avant que le client parte !<br><br>
+    <span style="color:#ffdd44">TU GAGNES</span> en livrant <span style="color:#ffdd44">toutes les commandes</span><br>
+    du niveau avant de perdre tes 3 vies <span style="font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif">❤️❤️❤️</span>
+  </div>
+  <button class="mbtn" onclick="startGame(1)">FACILE (5 commandes, temps long)</button>
+  <button class="mbtn" onclick="startGame(2)">MOYEN (7 commandes)</button>
+  <button class="mbtn" onclick="startGame(3)">DIFFICILE (10 commandes, temps court)</button>
+  <a class="mbtn sec" href="/" style="text-align:center;text-decoration:none;display:block">← ACCUEIL</a>
+</div>
+
+<div id="game-section">
+  <div class="hearts" id="heartsDisp">❤️❤️❤️</div>
+  <div class="level-progress"><div class="level-fill" id="lvFill" style="width:0%"></div></div>
+  <div class="orders-row" id="ordersRow"></div>
+  <div class="builder">
+    <div class="builder-title">◈ CUISINE — compose ta pizza</div>
+    <div class="pizza-preview" id="preview">🍕</div>
+    <div class="toppings-grid" id="toppingsGrid"></div>
+    <div class="action-row">
+      <button class="abtn" onclick="clearPizza()"><span style="font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif">🗑</span> VIDER</button>
+      <button class="abtn deliver" onclick="deliverPizza()"><span style="font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif">🚀</span> LIVRER</button>
+    </div>
+  </div>
+  <div class="feedback" id="feedback"></div>
+</div>
+
+<!-- Modal (game over OR level won) -->
+
+
+<a class="back" href="/">← MENU</a>
+
+<script>
+const TOPPINGS = [
+  {emoji:'🧀', name:'Fromage'},
+  {emoji:'🍅', name:'Tomate'},
+  {emoji:'🥩', name:'Viande'},
+  {emoji:'🫑', name:'Poivron'},
+  {emoji:'🍄', name:'Champignon'},
+  {emoji:'🫒', name:'Olive'},
+  {emoji:'🌶',  name:'Piment'},
+  {emoji:'🧅', name:'Oignon'},
+];
+const CUSTOMER_NAMES = ['Alice','Bob','Chloé','Dylan','Eva','Félix','Gina','Hugo','Iris','Jules'];
+// Deliveries needed per level (grows each level)
+const BASE_TARGET  = [null, 5, 7, 10];
+// Timer ms per difficulty
+const TIMER_BASE   = [null, 20000, 13000, 8000];
+const MAX_ORDERS   = 3;
+
+let orders=[], selected=[], score=0, lives=3, diff=1;
+let level=1, delivered=0, target=5;
+let gameTimer=null, modalMode=''; // 'gameover' | 'levelwin'
+
+// ── Start ──────────────────────────────────────────────────────────────────
+function startGame(d) {
+  diff = d; level = 1; score = 0; lives = 3;
+  delivered = 0; target = BASE_TARGET[d];
+  orders = []; selected = [];
+  clearInterval(gameTimer);
+  document.getElementById('menu-section').style.display = 'none';
+  document.getElementById('hudBar').style.display       = 'flex';
+  document.getElementById('game-section').style.display = 'block';
+    showLevelBanner();
+  renderToppings(); renderPreview(); renderHUD();
+  spawnOrder(); if(target>1) spawnOrder();
+  gameTimer = setInterval(tick, 200);
+}
+
+function showLevelBanner() {
+  const el = document.getElementById('lvBanner');
+  el.textContent = `— NIVEAU ${level} — livrer ${target} pizza${target>1?'s':''}`;
+}
+
+// ── Tick ───────────────────────────────────────────────────────────────────
+function tick() {
+  orders.forEach(o => { o.elapsed += 200; if(o.elapsed >= o.limit) expireOrder(o); });
+  renderOrders();
+}
+
+function spawnOrder() {
+  if(orders.length >= MAX_ORDERS) return;
+  const maxT = Math.min(4, 1 + Math.floor((level-1)/2) + Math.floor(diff/2));
+  const count = Math.floor(Math.random() * maxT) + 1;
+  const pool  = [...TOPPINGS].sort(() => Math.random()-.5).slice(0, count);
+  orders.push({
+    id: Date.now() + Math.random(),
+    name: CUSTOMER_NAMES[Math.floor(Math.random() * CUSTOMER_NAMES.length)],
+    toppings: pool,
+    elapsed: 0,
+    limit: Math.max(4000, TIMER_BASE[diff] - level * 600 + Math.random() * 2000),
+  });
+}
+
+function expireOrder(o) {
+  orders = orders.filter(x => x.id !== o.id);
+  lives--;
+  renderHUD();
+  showFeedback('❌ ' + o.name + ' est parti(e) !', 'fail');
+  if(lives <= 0) { gameover(); return; }
+  setTimeout(spawnOrder, 800);
+}
+
+// ── Deliver ────────────────────────────────────────────────────────────────
+function deliverPizza() {
+  if(orders.length === 0) { showFeedback('Pas de commande !', 'fail'); return; }
+  const selNames = new Set(selected.map(i => TOPPINGS[i].name));
+  const match = orders.find(o => {
+    const req = new Set(o.toppings.map(t => t.name));
+    return req.size === selNames.size && [...req].every(x => selNames.has(x));
+  });
+  if(match) {
+    const bonus = Math.round((1 - match.elapsed / match.limit) * 60);
+    const pts   = 100 + bonus + level * 20;
+    score += pts; delivered++;
+    orders = orders.filter(x => x.id !== match.id);
+    showFeedback('✅ +' + pts + ' pts !', 'ok');
+    clearPizza(); renderHUD();
+    if(delivered >= target) { levelWin(); return; }
+    setTimeout(spawnOrder, 500);
+  } else {
+    showFeedback('❌ Ne correspond à aucune commande', 'fail');
+  }
+}
+
+// ── Win / Lose ─────────────────────────────────────────────────────────────
+function levelWin() {
+  clearInterval(gameTimer);
+  modalMode = 'levelwin';
+  AUTH.showModal(score, '#ffdd44', 'jeudepizza', function() {
+    nextLevel();
+  });
+}
+
+function nextLevel() {
+  level++; delivered = 0;
+  target = BASE_TARGET[diff] + (level - 1) * (diff === 1 ? 2 : diff === 2 ? 3 : 4);
+  orders = []; selected = [];
+  showLevelBanner(); renderHUD();
+  spawnOrder(); spawnOrder();
+  clearInterval(gameTimer);
+  gameTimer = setInterval(tick, 200);
+}
+
+function gameover() {
+  clearInterval(gameTimer);
+  modalMode = 'gameover';
+  AUTH.showModal(score, '#ffdd44', 'jeudepizza', function() {
+    closeModal();
+  });
+}
+
+function skipSave(){} // compat
+
+function closeModal() {
+  document.getElementById('game-section').style.display = 'none';
+  document.getElementById('hudBar').style.display       = 'none';
+  document.getElementById('menu-section').style.display = 'flex';
+  document.getElementById('lvBanner').textContent        = '';
+}
+
+// ── UI helpers ─────────────────────────────────────────────────────────────
+function renderOrders() {
+  const row = document.getElementById('ordersRow'); row.innerHTML = '';
+  orders.forEach(o => {
+    const pct = Math.max(0, 1 - o.elapsed / o.limit);
+    const div = document.createElement('div');
+    div.className = 'order-card' + (pct < 0.3 ? ' urgent' : '');
+    div.innerHTML = `<div class="order-name">${o.name}</div>
+      <div class="order-toppings">${o.toppings.map(t=>t.emoji).join('')}</div>
+      <div class="order-timer" style="width:${pct*100}%"></div>`;
+    row.appendChild(div);
+  });
+}
+
+function renderToppings() {
+  const grid = document.getElementById('toppingsGrid'); grid.innerHTML = '';
+  TOPPINGS.forEach((t,i) => {
+    const btn = document.createElement('button');
+    btn.className = 'topping-btn' + (selected.includes(i) ? ' active' : '');
+    btn.textContent = t.emoji; btn.title = t.name;
+    btn.addEventListener('click', () => toggleTopping(i));
+    grid.appendChild(btn);
+  });
+}
+
+function toggleTopping(i) {
+  const idx = selected.indexOf(i);
+  if(idx === -1) selected.push(i); else selected.splice(idx,1);
+  renderToppings(); renderPreview();
+}
+
+function clearPizza() { selected = []; renderToppings(); renderPreview(); }
+
+function renderPreview() {
+  document.getElementById('preview').textContent =
+    selected.length === 0 ? '🍕' : '🍕 ' + selected.map(i=>TOPPINGS[i].emoji).join('');
+}
+
+function renderHUD() {
+  document.getElementById('lvDisp').textContent     = level;
+  document.getElementById('delDisp').textContent    = delivered;
+  document.getElementById('targetDisp').textContent = target;
+  document.getElementById('scDisp').textContent     = score;
+  document.getElementById('livesDisp').textContent  = lives;
+  document.getElementById('heartsDisp').textContent =
+    '❤️'.repeat(Math.max(0,lives)) + '🖤'.repeat(Math.max(0,3-lives));
+  // progress bar
+  const pct = Math.round(delivered / target * 100);
+  document.getElementById('lvFill').style.width = pct + '%';
+}
+
+function showFeedback(msg, cls) {
+  const el = document.getElementById('feedback');
+  el.textContent = msg; el.className = 'feedback ' + cls;
+  clearTimeout(el._t); el._t = setTimeout(() => { el.textContent=''; }, 2200);
+}
+
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

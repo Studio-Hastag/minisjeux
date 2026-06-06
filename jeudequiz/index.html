@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🎓 QUIZ SCOLAIRE</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@400;600;700;800&display=swap');
+:root{--bg:#05050d;--panel:#0a0a16;--border:#13132a;--text:#c8c8e0;--dim:#2e2e50;--accent:#ffcc00;--glow:#ffcc0020;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{min-height:100vh;background:var(--bg);font-family:'Syne',sans-serif;color:var(--text);overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:48px 48px;opacity:0.35;}
+#menu{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);padding:20px;gap:.8rem;overflow-y:auto;}
+#menu h1{font-family:'Press Start 2P',monospace;font-size:clamp(.9rem,3.5vw,1.4rem);color:var(--accent);text-shadow:0 0 28px var(--glow);text-align:center;margin-bottom:.3rem;}
+#menu .tagline{font-size:.8rem;color:var(--dim);letter-spacing:.2em;text-transform:uppercase;margin-bottom:1rem;text-align:center;}
+.level-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;width:100%;max-width:700px;}
+.level-btn{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;cursor:pointer;transition:all .2s;text-align:left;font-family:'Syne',sans-serif;}
+.level-btn:hover{border-color:var(--c,var(--accent));box-shadow:0 0 20px var(--cg,var(--glow));transform:translateY(-2px);}
+.level-btn .lb-name{font-family:'Press Start 2P',monospace;font-size:.38rem;color:var(--c,var(--accent));margin-bottom:6px;}
+.level-btn .lb-sub{font-size:.75rem;color:#2a2a4a;}
+.lb-ce2{--c:#00ff88;--cg:#00ff8820;}.lb-cm{--c:#00e5ff;--cg:#00e5ff20;}.lb-6e5e{--c:#aa66ff;--cg:#aa66ff20;}
+.lb-4e3e{--c:#ff8844;--cg:#ff884420;}.lb-2de{--c:#ff6688;--cg:#ff668820;}.lb-1re{--c:#ff44cc;--cg:#ff44cc20;}.lb-term{--c:#ffcc00;--cg:#ffcc0020;}
+.back-link{font-family:'Press Start 2P',monospace;font-size:.32rem;color:#222;text-decoration:none;border:1px solid var(--border);padding:.4rem .8rem;border-radius:5px;transition:color .2s;margin-top:.5rem;}
+.back-link:hover{color:#888;border-color:#333;}
+#hud{position:fixed;top:0;left:0;right:0;z-index:40;height:48px;background:#06060edd;border-bottom:1px solid var(--border);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:space-between;padding:0 16px;}
+.hud-title{font-family:'Press Start 2P',monospace;font-size:.42rem;color:var(--accent);}
+.hud-info{display:flex;gap:1rem;font-size:.34rem;font-family:'Press Start 2P',monospace;color:#1a1a3a;}
+.hud-info span{color:var(--accent);}
+.hbtn{font-size:.3rem;padding:.38rem .7rem;border:1px solid #1a1a3a;background:none;color:#333;cursor:pointer;border-radius:4px;transition:all .2s;font-family:'Press Start 2P',monospace;}
+.hbtn:hover{color:#888;border-color:#333;}
+#game{position:relative;z-index:1;display:none;flex-direction:column;align-items:center;padding:68px 16px 60px;min-height:100vh;}
+#timer-wrap{width:100%;max-width:700px;height:5px;background:#0d0d18;border-radius:3px;margin-bottom:20px;overflow:hidden;}
+#timer-bar{height:100%;background:linear-gradient(90deg,var(--accent),#ff8844);border-radius:3px;transition:width .25s linear;}
+.progress-row{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:700px;margin-bottom:14px;font-family:'Press Start 2P',monospace;font-size:.32rem;color:#1a1a3a;}
+.progress-row .streak{color:#ff8844;}
+.q-card{width:100%;max-width:700px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px;margin-bottom:16px;animation:qIn .3s ease;}
+@keyframes qIn{from{opacity:0;transform:translateY(8px);}}
+.q-matiere{font-family:'Press Start 2P',monospace;font-size:.3rem;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px;}
+.q-text{font-size:1.05rem;font-weight:700;color:var(--text);line-height:1.6;}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:700px;margin-bottom:16px;}
+@media(max-width:480px){.answers{grid-template-columns:1fr;}}
+.ans-btn{background:var(--panel);border:2px solid var(--border);border-radius:8px;padding:14px 16px;font-family:'Syne',sans-serif;font-size:.92rem;color:#888;cursor:pointer;text-align:left;transition:all .2s;line-height:1.4;}
+.ans-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:#ffcc0008;}
+.ans-btn.correct{border-color:#00ff88;color:#00ff88;background:#00ff8815;}
+.ans-btn.wrong{border-color:#ff4466;color:#ff4466;background:#ff446615;}
+.ans-btn.reveal{border-color:#00ff88;color:#00ff88;background:#00ff8808;}
+.ans-btn:disabled{cursor:default;}
+#feedback{width:100%;max-width:700px;font-family:'Press Start 2P',monospace;font-size:.36rem;padding:.7rem 1rem;border-radius:8px;text-align:center;line-height:2;display:none;}
+#feedback.ok{color:#00ff88;background:#00ff8812;border:1px solid #00ff8830;}
+#feedback.err{color:#ff4466;background:#ff446612;border:1px solid #ff446630;}
+#explication{width:100%;max-width:700px;font-size:.85rem;color:var(--dim);background:#0a0a16;border:1px solid var(--border);border-radius:8px;padding:14px 16px;line-height:1.7;display:none;margin-bottom:8px;}
+#next-btn{font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.8rem 2rem;border:2px solid var(--accent);background:none;color:var(--accent);cursor:pointer;border-radius:8px;transition:all .2s;display:none;margin-bottom:16px;}
+#next-btn:hover{background:var(--glow);}
+.cat-badge{display:inline-block;font-family:'Press Start 2P',monospace;font-size:.26rem;padding:.25rem .55rem;border-radius:4px;margin-right:6px;}
+.cat-maths{background:#448aff18;color:#448aff;border:1px solid #448aff30;}
+.cat-fr{background:#00ff8818;color:#00ff88;border:1px solid #00ff8830;}
+.cat-hist{background:#ff884418;color:#ff8844;border:1px solid #ff884430;}
+.cat-sci{background:#aa66ff18;color:#aa66ff;border:1px solid #aa66ff30;}
+.cat-geo{background:#00e5ff18;color:#00e5ff;border:1px solid #00e5ff30;}
+#results{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#000000bb;backdrop-filter:blur(4px);}
+.res-box{background:var(--panel);border:2px solid var(--accent);box-shadow:0 0 40px var(--glow);border-radius:12px;padding:2.5rem;text-align:center;max-width:440px;width:90%;}
+.res-box h2{font-family:'Press Start 2P',monospace;font-size:.82rem;color:var(--accent);margin-bottom:.4rem;}
+.res-score{font-family:'Press Start 2P',monospace;font-size:1.3rem;color:var(--accent);text-shadow:0 0 20px var(--glow);margin:1rem 0 .3rem;}
+.res-sub{font-size:.78rem;color:#2a2a4a;margin-bottom:1rem;line-height:1.8;}
+.res-grade{font-family:'Press Start 2P',monospace;font-size:.46rem;margin-bottom:1.2rem;}
+.res-btns{display:flex;gap:.8rem;flex-wrap:wrap;}
+.res-btns button{flex:1;min-width:80px;font-family:'Press Start 2P',monospace;font-size:.32rem;padding:.65rem .5rem;border:2px solid #1a1a2a;background:none;color:#333;cursor:pointer;transition:all .2s;border-radius:6px;}
+.res-btns button.p{border-color:var(--accent);color:var(--accent);}
+.res-btns button.p:hover{background:var(--glow);}
+.res-btns button:hover{background:#111;color:#666;}
+.res-msg{font-family:'Press Start 2P',monospace;font-size:.32rem;margin-top:.8rem;min-height:.9rem;}
+.res-msg.ok{color:#00ff88;}.res-msg.err{color:#ff4466;}
+</style>
+</head>
+<body>
+<div id="menu">
+  <h1>🎓 QUIZ SCOLAIRE</h1>
+  <div class="tagline">Maths · Français · Histoire · Sciences · Géo — 50 questions par niveau</div>
+  <div class="level-grid">
+    <button class="level-btn lb-ce2"  onclick="startGame('CE2')"><div class="lb-name">CE2</div><div class="lb-sub">8–9 ans · Tables, lecture, nature</div></button>
+    <button class="level-btn lb-cm"   onclick="startGame('CM')"><div class="lb-name">CM1 / CM2</div><div class="lb-sub">10–11 ans · Fractions, grammaire, histoire</div></button>
+    <button class="level-btn lb-6e5e" onclick="startGame('6e5e')"><div class="lb-name">6e / 5e</div><div class="lb-sub">11–13 ans · Algèbre début, antiquité, SVT</div></button>
+    <button class="level-btn lb-4e3e" onclick="startGame('4e3e')"><div class="lb-name">4e / 3e</div><div class="lb-sub">13–15 ans · Trinômes, WW2, chimie</div></button>
+    <button class="level-btn lb-2de"  onclick="startGame('2de')"><div class="lb-name">2de</div><div class="lb-sub">15–16 ans · Dérivées, Lumières, littérature</div></button>
+    <button class="level-btn lb-1re"  onclick="startGame('1re')"><div class="lb-name">1re</div><div class="lb-sub">16–17 ans · Intégrales, guerres mondiales, Proust</div></button>
+    <button class="level-btn lb-term" onclick="startGame('Terminale')"><div class="lb-name">TERMINALE</div><div class="lb-sub">17–18 ans · Bac, quantique, géopolitique</div></button>
+  </div>
+  <a class="back-link" href="/">← ACCUEIL</a>
+</div>
+<div id="hud">
+  <div class="hud-title">🎓 QUIZ — <span id="hLevel"></span></div>
+  <div class="hud-info">Q <span id="hQ">1</span>/50 &nbsp;|&nbsp; ✅ <span id="hOk">0</span> &nbsp;|&nbsp; 🔥 <span id="hStreak">0</span> &nbsp;|&nbsp; 🏆 <span id="hScore">0</span></div>
+  <button class="hbtn" onclick="backToMenu()">✕</button>
+</div>
+<div id="game">
+  <div id="timer-wrap"><div id="timer-bar" style="width:100%"></div></div>
+  <div class="progress-row"><span id="qNum">Question 1 / 50</span><span class="streak" id="streakTxt"></span></div>
+  <div class="q-card">
+    <div class="q-matiere"><span id="catBadge"></span></div>
+    <div class="q-text" id="qText"></div>
+  </div>
+  <div class="answers" id="answers"></div>
+  <div id="feedback"></div>
+  <div id="explication"></div>
+  <button id="next-btn" onclick="nextQuestion()">SUIVANT →</button>
+</div>
+<div id="results">
+  <div class="res-box">
+    <h2 id="resTitle">QUIZ TERMINÉ</h2>
+    <div class="res-score" id="resScore"></div>
+    <div class="res-sub" id="resSub"></div>
+    <div class="res-grade" id="resGrade"></div>
+    <div class="res-btns">
+      <button class="p" id="resSaveBtn" onclick="saveScore()">💾 ENREGISTRER</button>
+      <button onclick="replayGame()">🔄 REJOUER</button>
+      <button onclick="backToMenu()">← MENU</button>
+    </div>
+    <div class="res-msg" id="resMsg"></div>
+  </div>
+</div>
+<script>
+const QUESTIONS = {
+  "CE2": [
+    {m:"maths",q:"Combien font 7 \u00d7 8 ?",r:"56",o:["48", "56", "54", "63"],e:"7 × 8 = 56."},
+    {m:"maths",q:"Quel est le double de 34 ?",r:"68",o:["64", "68", "72", "60"],e:"34 × 2 = 68."},
+    {m:"maths",q:"Combien y a-t-il de centim\u00e8tres dans 1 m\u00e8tre ?",r:"100 cm",o:["10 cm", "100 cm", "1000 cm", "50 cm"],e:"1 m = 100 cm."},
+    {m:"maths",q:"Quel est le r\u00e9sultat de 45 + 38 ?",r:"83",o:["73", "83", "93", "78"],e:"45 + 38 = 83."},
+    {m:"maths",q:"La moiti\u00e9 de 60, c'est ?",r:"30",o:["25", "30", "35", "20"],e:"60 ÷ 2 = 30."},
+    {m:"maths",q:"Combien font 9 \u00d7 6 ?",r:"54",o:["45", "54", "56", "63"],e:"9 × 6 = 54."},
+    {m:"maths",q:"Quel est le r\u00e9sultat de 100 \u2212 37 ?",r:"63",o:["63", "67", "73", "57"],e:"100 − 37 = 63."},
+    {m:"maths",q:"Combien font 8 \u00d7 7 ?",r:"56",o:["48", "54", "56", "63"],e:"8 × 7 = 56."},
+    {m:"maths",q:"Quel nombre vient apr\u00e8s 299 ?",r:"300",o:["300", "289", "310", "301"],e:"299 + 1 = 300."},
+    {m:"maths",q:"Combien y a-t-il de millim\u00e8tres dans 1 cm ?",r:"10 mm",o:["10 mm", "100 mm", "1 mm", "5 mm"],e:"1 cm = 10 mm."},
+    {m:"fr",q:"Quel est le f\u00e9minin de \"chanteur\" ?",r:"Chanteuse",o:["Chanteuse", "Chanteresse", "Chantrice", "Chanteure"],e:"\"Chanteur\" → \"chanteuse\"."},
+    {m:"fr",q:"Compl\u00e8te : \"Les oiseaux ___ dans le ciel.\"",r:"volent",o:["vole", "volent", "volons", "volez"],e:"Sujet pluriel → verbe au pluriel : \"volent\"."},
+    {m:"fr",q:"Combien de lettres contient le mot \"PAPILLON\" ?",r:"8",o:["6", "7", "8", "9"],e:"P-A-P-I-L-L-O-N = 8 lettres."},
+    {m:"fr",q:"Quel signe de ponctuation pose une question ?",r:"Le point d'interrogation (?)",o:["Le point (.)", "Le point d'interrogation (?)", "Le point d'exclamation (!)", "La virgule (,)"],e:"Le ? termine une phrase interrogative."},
+    {m:"fr",q:"Dans \"Le chat dort\", \"chat\" est ?",r:"Un nom commun",o:["Un verbe", "Un adjectif", "Un nom commun", "Un pronom"],e:"\"Chat\" est un nom commun."},
+    {m:"fr",q:"Quel est le pluriel de \"cheval\" ?",r:"chevaux",o:["chevals", "chevaux", "chevales", "chevale"],e:"\"Cheval\" → \"chevaux\" (exception -al → -aux)."},
+    {m:"fr",q:"Quel est le contraire de \"rapide\" ?",r:"Lent",o:["Vite", "Lent", "Fort", "Grand"],e:"Le contraire de rapide est lent."},
+    {m:"fr",q:"Compl\u00e8te : \"Elle ___ une belle chanson.\" (chanter, pr\u00e9sent)",r:"chante",o:["chantes", "chante", "chantons", "chantent"],e:"Elle → 3e personne du singulier → \"chante\"."},
+    {m:"fr",q:"Qu'est-ce qu'un verbe ?",r:"Un mot qui exprime une action ou un \u00e9tat",o:["Un mot qui désigne une chose", "Un mot qui exprime une action ou un état", "Un mot qui qualifie un nom", "Un mot de liaison"],e:"Le verbe exprime l'action (courir) ou l'état (être, sembler)."},
+    {m:"fr",q:"Quel est le f\u00e9minin de \"boulanger\" ?",r:"Boulang\u00e8re",o:["Boulangeuse", "Boulangère", "Boulangeresse", "Boulangerine"],e:"\"Boulanger\" → \"boulangère\"."},
+    {m:"hist",q:"Quel \u00e9v\u00e9nement c\u00e9l\u00e8bre-t-on le 14 juillet en France ?",r:"La prise de la Bastille",o:["La Révolution américaine", "La prise de la Bastille", "La naissance de Napoléon", "La fin de la guerre"],e:"Le 14 juillet 1789, la Bastille fut prise."},
+    {m:"hist",q:"Qui a d\u00e9couvert l'Am\u00e9rique en 1492 ?",r:"Christophe Colomb",o:["Vasco de Gama", "Christophe Colomb", "Marco Polo", "Magellan"],e:"Christophe Colomb aborda les Amériques le 12 octobre 1492."},
+    {m:"hist",q:"Comment appelle-t-on la personne qui dirige un ch\u00e2teau fort au Moyen \u00c2ge ?",r:"Le seigneur",o:["Le roi", "Le seigneur", "L'évêque", "Le chevalier"],e:"Le seigneur dirige le château et les terres environnantes."},
+    {m:"hist",q:"Quel animal \u00e9tait utilis\u00e9 comme moyen de transport au Moyen \u00c2ge ?",r:"Le cheval",o:["L'éléphant", "Le cheval", "Le chameau", "Le buffle"],e:"Le cheval était le principal moyen de transport terrestre au Moyen Âge en Europe."},
+    {m:"hist",q:"Qui \u00e9tait Vercing\u00e9torix ?",r:"Un chef gaulois qui r\u00e9sista aux Romains",o:["Un empereur romain", "Un chef gaulois qui résista aux Romains", "Un pharaon égyptien", "Un roi viking"],e:"Vercingétorix est le chef arverne qui s'opposa à Jules César avant de capituler à Alésia (-52)."},
+    {m:"hist",q:"Comment s'appelaient les bateaux des Vikings ?",r:"Les drakkars",o:["Les galères", "Les drakkars", "Les caravelles", "Les jonques"],e:"Les drakkars étaient les bateaux à tête de dragon des Vikings."},
+    {m:"hist",q:"Qui a construit les pyramides en \u00c9gypte ?",r:"Les \u00c9gyptiens anciens (pharaons)",o:["Les Grecs", "Les Romains", "Les Égyptiens anciens (pharaons)", "Les Perses"],e:"Les pyramides de Gizeh furent construites pour les pharaons de l'Ancien Empire (vers -2500)."},
+    {m:"hist",q:"Comment s'appelle le livre de pri\u00e8res des chr\u00e9tiens ?",r:"La Bible",o:["Le Coran", "La Torah", "La Bible", "Le Talmud"],e:"Les chrétiens lisent la Bible, qui contient l'Ancien et le Nouveau Testament."},
+    {m:"hist",q:"Quel est le nom du premier homme \u00e0 avoir march\u00e9 sur la Lune ?",r:"Neil Armstrong",o:["Buzz Aldrin", "Youri Gagarine", "Neil Armstrong", "John Glenn"],e:"Neil Armstrong a posé le pied sur la Lune le 21 juillet 1969 (mission Apollo 11)."},
+    {m:"hist",q:"Comment appelle-t-on le roi de la pr\u00e9histoire appel\u00e9 homme qui taille la pierre ?",r:"L'Homo sapiens / homme pr\u00e9historique",o:["Le Néandertal", "Le Cro-Magnon", "L'Homo sapiens / homme préhistorique", "L'Australopithèque"],e:"Les premiers Homo sapiens fabriquaient des outils en pierre taillée."},
+    {m:"sci",q:"Quel gaz respirons-nous pour vivre ?",r:"L'oxyg\u00e8ne",o:["Le CO₂", "L'azote", "L'oxygène", "L'hydrogène"],e:"Nous respirons l'oxygène (O₂) et rejetons du CO₂."},
+    {m:"sci",q:"Comment s'appelle la transformation d'une chenille en papillon ?",r:"M\u00e9tamorphose",o:["Migration", "Métamorphose", "Hibernation", "Reproduction"],e:"La métamorphose est la transformation complète d'un insecte."},
+    {m:"sci",q:"Combien de pattes a une araign\u00e9e ?",r:"8",o:["6", "8", "10", "4"],e:"Les araignées sont des arachnides : 8 pattes (les insectes en ont 6)."},
+    {m:"sci",q:"Qu'est-ce que la photosynth\u00e8se ?",r:"La fabrication de nourriture par les plantes gr\u00e2ce \u00e0 la lumi\u00e8re",o:["La respiration des plantes", "La fabrication de nourriture par les plantes grâce à la lumière", "La croissance des plantes", "La reproduction des plantes"],e:"Les plantes transforment CO₂ + eau + lumière solaire en glucose et oxygène."},
+    {m:"sci",q:"De quoi se nourrissent principalement les vaches ?",r:"D'herbe",o:["De viande", "D'herbe", "De poissons", "D'insectes"],e:"Les vaches sont herbivores : elles mangent de l'herbe et du fourrage."},
+    {m:"sci",q:"Quel est l'\u00e9tat de l'eau \u00e0 0\u00b0C ?",r:"Glace (solide)",o:["Vapeur", "Liquide", "Glace (solide)", "Gel"],e:"L'eau gèle à 0°C et se transforme en glace (état solide)."},
+    {m:"sci",q:"Combien de plan\u00e8tes tourne-t-on autour du Soleil dans notre syst\u00e8me solaire ?",r:"8",o:["7", "8", "9", "10"],e:"Mercure, Vénus, Terre, Mars, Jupiter, Saturne, Uranus, Neptune = 8 planètes."},
+    {m:"sci",q:"Comment s'appelle l'animal qui fait le miel ?",r:"L'abeille",o:["La guêpe", "La mouche", "L'abeille", "Le frelon"],e:"Les abeilles butinent les fleurs et transforment le nectar en miel."},
+    {m:"sci",q:"Qu'est-ce qu'un mammif\u00e8re ?",r:"Un animal \u00e0 sang chaud qui allaite ses petits",o:["Un animal qui pond des œufs", "Un animal à sang chaud qui allaite ses petits", "Un animal aquatique", "Un animal à carapace"],e:"Les mammifères (chien, chat, homme…) allaitent leurs petits et ont une température corporelle constante."},
+    {m:"sci",q:"De quelle couleur est le sang humain ?",r:"Rouge",o:["Bleu", "Rouge", "Violet", "Jaune"],e:"Le sang est rouge grâce à l'hémoglobine (protéine qui transporte l'oxygène)."},
+    {m:"geo",q:"Quelle est la capitale de la France ?",r:"Paris",o:["Lyon", "Paris", "Bordeaux", "Marseille"],e:"Paris est la capitale et la plus grande ville de France."},
+    {m:"geo",q:"Quel oc\u00e9an borde la c\u00f4te ouest de la France ?",r:"L'Atlantique",o:["La Méditerranée", "L'Atlantique", "Le Pacifique", "L'Arctique"],e:"La façade Atlantique borde l'Ouest de la France."},
+    {m:"geo",q:"Quelle est la plus haute montagne de France ?",r:"Le Mont Blanc",o:["Le Puy de Dôme", "Le Mont Blanc", "Le Vercors", "Le Ventoux"],e:"Le Mont Blanc (4 808 m) est le sommet le plus haut d'Europe occidentale."},
+    {m:"geo",q:"Quel fleuve traverse Paris ?",r:"La Seine",o:["La Loire", "Le Rhône", "La Seine", "La Garonne"],e:"La Seine traverse Paris avant de se jeter dans la Manche."},
+    {m:"geo",q:"Sur quel continent se trouve l'\u00c9gypte ?",r:"Afrique",o:["Asie", "Europe", "Afrique", "Amérique"],e:"L'Égypte est dans le nord-est de l'Afrique."},
+    {m:"geo",q:"Quelle est la capitale de l'Allemagne ?",r:"Berlin",o:["Munich", "Hambourg", "Berlin", "Francfort"],e:"Berlin est la capitale et la plus grande ville d'Allemagne."},
+    {m:"geo",q:"Quel est le nom du d\u00e9sert le plus grand du monde ?",r:"Le Sahara",o:["Le Gobi", "Le Sahara", "L'Atacama", "Le Kalahari"],e:"Le Sahara (Afrique du Nord) est le plus grand désert chaud du monde (~9 millions de km²)."},
+    {m:"geo",q:"Combien y a-t-il de continents sur Terre ?",r:"7",o:["5", "6", "7", "8"],e:"Afrique, Amérique du Nord, Amérique du Sud, Antarctique, Asie, Europe, Océanie = 7."},
+    {m:"geo",q:"Quelle est la capitale de l'Espagne ?",r:"Madrid",o:["Barcelone", "Séville", "Madrid", "Valence"],e:"Madrid est la capitale de l'Espagne."},
+    {m:"geo",q:"Quel est le plus long fleuve de France ?",r:"La Loire",o:["La Seine", "Le Rhône", "La Loire", "La Garonne"],e:"La Loire (1 013 km) est le plus long fleuve de France."},
+  ],
+  "CM": [
+    {m:"maths",q:"Combien font 3/4 de 120 ?",r:"90",o:["80", "90", "96", "100"],e:"3/4 × 120 = 3 × 30 = 90."},
+    {m:"maths",q:"Quel est le p\u00e9rim\u00e8tre d'un carr\u00e9 de c\u00f4t\u00e9 7 cm ?",r:"28 cm",o:["14 cm", "28 cm", "49 cm", "21 cm"],e:"Périmètre = 4 × 7 = 28 cm."},
+    {m:"maths",q:"Convertis 2,5 km en m\u00e8tres.",r:"2500 m",o:["250 m", "2500 m", "25 000 m", "0,25 m"],e:"1 km = 1 000 m → 2,5 × 1000 = 2 500 m."},
+    {m:"maths",q:"Quel est le PGCD de 12 et 18 ?",r:"6",o:["3", "6", "9", "12"],e:"Diviseurs communs de 12 et 18 : 1, 2, 3, 6. PGCD = 6."},
+    {m:"maths",q:"45% de 200, \u00e7a fait ?",r:"90",o:["45", "90", "95", "100"],e:"45/100 × 200 = 90."},
+    {m:"maths",q:"Quelle est l'aire d'un rectangle de 8 cm \u00d7 5 cm ?",r:"40 cm\u00b2",o:["26 cm²", "40 cm²", "13 cm²", "80 cm²"],e:"Aire rectangle = longueur × largeur = 8 × 5 = 40 cm²."},
+    {m:"maths",q:"Convertis 3 h 30 min en minutes.",r:"210 min",o:["150 min", "180 min", "210 min", "330 min"],e:"3 h × 60 + 30 = 180 + 30 = 210 min."},
+    {m:"maths",q:"Quel est le r\u00e9sultat de 456 \u00d7 7 ?",r:"3192",o:["3192", "3262", "3182", "3212"],e:"456 × 7 = 3192."},
+    {m:"maths",q:"Compl\u00e8te : 2/5 = ?/20",r:"8",o:["4", "8", "10", "12"],e:"2/5 = 8/20 (on multiplie numérateur et dénominateur par 4)."},
+    {m:"maths",q:"Quel est le volume d'un cube de c\u00f4t\u00e9 3 cm ?",r:"27 cm\u00b3",o:["9 cm³", "27 cm³", "18 cm³", "81 cm³"],e:"V = 3³ = 27 cm³."},
+    {m:"fr",q:"Quel est le pluriel de \"bal\" ?",r:"bals",o:["baux", "balles", "bals", "bales"],e:"\"Bal\" → \"bals\" (exception, pas de -aux)."},
+    {m:"fr",q:"Conjugue \"finir\" \u00e0 la 3e personne du pluriel au futur.",r:"Ils finiront",o:["Ils finissent", "Ils finiront", "Ils finirent", "Ils finiraient"],e:"Futur de \"finir\" : ils finiront."},
+    {m:"fr",q:"Quel est le contraire de \"courageux\" ?",r:"Peureux",o:["Joyeux", "Peureux", "Fainéant", "Fort"],e:"Courageux ≠ peureux (ou lâche)."},
+    {m:"fr",q:"Dans \"Il mange une grande pizza\", \"grande\" est ?",r:"Un adjectif qualificatif",o:["Un adverbe", "Un adjectif qualificatif", "Un COD", "Un sujet"],e:"\"Grande\" qualifie \"pizza\" : adjectif qualificatif."},
+    {m:"fr",q:"Quel est le participe pass\u00e9 de \"venir\" ?",r:"venu",o:["venu", "veni", "venant", "viens"],e:"Participe passé de \"venir\" = venu."},
+    {m:"fr",q:"Quel est le sujet dans \"Les enfants jouent dans le jardin\" ?",r:"Les enfants",o:["jouent", "Les enfants", "dans le jardin", "le jardin"],e:"Le sujet répond à 'qui joue ?' → 'les enfants'."},
+    {m:"fr",q:"Quel est le COD dans \"Elle boit du lait chaud\" ?",r:"du lait chaud",o:["Elle", "boit", "du lait chaud", "chaud"],e:"Le COD répond à 'boire quoi ?' → 'du lait chaud'."},
+    {m:"fr",q:"Comment s'\u00e9crit le son [f] dans \"\u00e9l\u00e9phant\" ?",r:"ph",o:["f", "ph", "ff", "v"],e:"Dans \"éléphant\", le son [f] s'écrit \"ph\" (origine grecque)."},
+    {m:"fr",q:"Quel est l'imparfait de \"aller\" \u00e0 la 1re personne du singulier ?",r:"j'allais",o:["j'ai allé", "j'allais", "j'irai", "j'allai"],e:"Imparfait d'aller : j'allais, tu allais, il allait..."},
+    {m:"fr",q:"Qu'est-ce qu'un synonyme ?",r:"Un mot qui a le m\u00eame sens qu'un autre",o:["Un mot de sens contraire", "Un mot qui a le même sens qu'un autre", "Un mot de la même famille", "Un mot rare"],e:"'Joyeux' et 'heureux' sont synonymes."},
+    {m:"hist",q:"En quelle ann\u00e9e Clovis est-il baptis\u00e9 ?",r:"496",o:["400", "496", "568", "700"],e:"Clovis se fait baptiser vers 496 ap. J.-C."},
+    {m:"hist",q:"Qui \u00e9tait Jeanne d'Arc ?",r:"Une h\u00e9ro\u00efne qui a lib\u00e9r\u00e9 Orl\u00e9ans",o:["Une reine de France", "Une héroïne qui a libéré Orléans", "Une sainte romaine", "Une impératrice"],e:"Jeanne d'Arc délivra Orléans des Anglais en 1429."},
+    {m:"hist",q:"Comment s'appelle la p\u00e9riode entre 476 et 1492 ?",r:"Le Moyen \u00c2ge",o:["L'Antiquité", "Le Moyen Âge", "La Renaissance", "Les Temps modernes"],e:"Le Moyen Âge = chute de Rome (476) à la découverte des Amériques (1492)."},
+    {m:"hist",q:"Quel roi a fait construire le ch\u00e2teau de Versailles ?",r:"Louis XIV",o:["Louis XIII", "Louis XIV", "Louis XV", "Napoléon"],e:"Louis XIV (le Roi Soleil) fit agrandir et embellir Versailles à partir de 1661."},
+    {m:"hist",q:"Qu'est-ce que la Pr\u00e9histoire ?",r:"La p\u00e9riode avant l'\u00e9criture",o:["La période des dinosaures", "La période avant l'écriture", "L'Antiquité", "Le Moyen Âge"],e:"La Préhistoire = avant l'invention de l'écriture (vers -3300 en Mésopotamie)."},
+    {m:"hist",q:"Que repr\u00e9sente le drapeau fran\u00e7ais ?",r:"Bleu, blanc, rouge",o:["Rouge, blanc, bleu", "Bleu, blanc, rouge", "Bleu, rouge, blanc", "Blanc, bleu, rouge"],e:"Le drapeau français (tricolore) est bleu, blanc, rouge, de gauche à droite."},
+    {m:"hist",q:"Quel personnage l\u00e9gendaire aurait tir\u00e9 une fl\u00e8che dans la pomme pos\u00e9e sur la t\u00eate de son fils ?",r:"Guillaume Tell",o:["Robin des Bois", "Guillaume Tell", "Ulysse", "Roland"],e:"Guillaume Tell, héros suisse légendaire, aurait abattu une pomme sur la tête de son fils."},
+    {m:"hist",q:"En quelle ann\u00e9e a eu lieu la R\u00e9volution fran\u00e7aise ?",r:"1789",o:["1769", "1789", "1799", "1815"],e:"La Révolution française débute en 1789."},
+    {m:"hist",q:"Comment appelle-t-on un soldat \u00e0 cheval au Moyen \u00c2ge ?",r:"Un chevalier",o:["Un archer", "Un chevalier", "Un fantassin", "Un mercenaire"],e:"Les chevaliers étaient des soldats d'élite montés, liés par le code de la chevalerie."},
+    {m:"hist",q:"Quel explorateur a r\u00e9alis\u00e9 le premier tour du monde ?",r:"Magellan (et Elcano)",o:["Christophe Colomb", "Vasco de Gama", "Magellan (et Elcano)", "Marco Polo"],e:"Magellan commença et Elcano termina le premier tour du monde (1519-1522)."},
+    {m:"sci",q:"Quel est le r\u00f4le de la chlorophylle ?",r:"Elle permet la photosynth\u00e8se",o:["Elle transporte l'eau", "Elle permet la photosynthèse", "Elle produit des graines", "Elle protège les feuilles"],e:"La chlorophylle capte la lumière pour réaliser la photosynthèse."},
+    {m:"sci",q:"Quelle plan\u00e8te est la plus proche du Soleil ?",r:"Mercure",o:["Vénus", "Terre", "Mercure", "Mars"],e:"Mercure est la première planète du système solaire."},
+    {m:"sci",q:"Qu'est-ce que l'\u00e9vaporation ?",r:"L'eau liquide se transforme en vapeur",o:["La glace fond", "L'eau liquide se transforme en vapeur", "La vapeur devient glace", "L'eau devient neige"],e:"Évaporation = passage du liquide à l'état gazeux sous l'effet de la chaleur."},
+    {m:"sci",q:"De quoi est compos\u00e9 l'air principalement ?",r:"Azote et oxyg\u00e8ne",o:["CO₂ et oxygène", "Azote et oxygène", "Hydrogène et oxygène", "Argon et CO₂"],e:"L'air = ~78% azote + ~21% oxygène + ~1% autres."},
+    {m:"sci",q:"Quel organe pompe le sang dans le corps humain ?",r:"Le c\u0153ur",o:["Le foie", "Le poumon", "Le cœur", "Le rein"],e:"Le cœur est une pompe musculaire qui fait circuler le sang."},
+    {m:"sci",q:"Qu'est-ce qu'un herbivore ?",r:"Un animal qui mange des v\u00e9g\u00e9taux",o:["Un animal qui mange d'autres animaux", "Un animal qui mange des végétaux", "Un animal qui mange de tout", "Un animal qui ne mange pas"],e:"Les herbivores (vache, lapin, cheval...) se nourrissent exclusivement de plantes."},
+    {m:"sci",q:"Comment appelle-t-on le passage de l'\u00e9tat solide \u00e0 l'\u00e9tat liquide ?",r:"La fusion",o:["L'évaporation", "La condensation", "La fusion", "La solidification"],e:"Fusion = solide → liquide (ex : la glace fond à 0°C)."},
+    {m:"sci",q:"Quelle plan\u00e8te est entour\u00e9e d'anneaux visibles ?",r:"Saturne",o:["Jupiter", "Saturne", "Uranus", "Neptune"],e:"Saturne est la planète avec les anneaux les plus spectaculaires, composés de glace et de roches."},
+    {m:"sci",q:"Quel sens utilise-t-on avec les yeux ?",r:"La vue",o:["L'ouïe", "Le toucher", "La vue", "L'odorat"],e:"Les yeux permettent la vue."},
+    {m:"sci",q:"De quelle couleur devient le papier tournesol en contact avec un acide ?",r:"Rouge",o:["Bleu", "Rouge", "Jaune", "Vert"],e:"Le papier tournesol devient rouge en milieu acide et bleu en milieu basique."},
+    {m:"geo",q:"Quel est le plus grand pays du monde par superficie ?",r:"La Russie",o:["Le Canada", "Les États-Unis", "La Chine", "La Russie"],e:"La Russie couvre 17 millions de km²."},
+    {m:"geo",q:"Sur quel continent se trouve le Br\u00e9sil ?",r:"Am\u00e9rique du Sud",o:["Amérique du Nord", "Amérique du Sud", "Afrique", "Asie"],e:"Le Brésil est le plus grand pays d'Amérique du Sud."},
+    {m:"geo",q:"Quelle mer borde le sud de la France ?",r:"La M\u00e9diterran\u00e9e",o:["L'Atlantique", "La Manche", "La Méditerranée", "La mer du Nord"],e:"La mer Méditerranée borde le sud de la France (PACA, Languedoc)."},
+    {m:"geo",q:"Quel est le nom de la monnaie utilis\u00e9e en France ?",r:"L'euro",o:["Le franc", "L'euro", "Le dollar", "La livre"],e:"La France utilise l'euro depuis 2002."},
+    {m:"geo",q:"Quelle est la capitale de l'Italie ?",r:"Rome",o:["Milan", "Naples", "Rome", "Turin"],e:"Rome est la capitale de l'Italie et l'une des plus anciennes villes du monde."},
+    {m:"geo",q:"Dans quel oc\u00e9an se trouve l'\u00eele de Madagascar ?",r:"L'oc\u00e9an Indien",o:["L'Atlantique", "Le Pacifique", "L'océan Indien", "L'Arctique"],e:"Madagascar est la 4e plus grande île du monde, dans l'océan Indien."},
+    {m:"geo",q:"Quel est le nom de la cha\u00eene de montagnes qui s\u00e9pare la France et l'Espagne ?",r:"Les Pyr\u00e9n\u00e9es",o:["Les Alpes", "Les Pyrénées", "Le Massif Central", "Les Vosges"],e:"Les Pyrénées (3 404 m au pic d'Aneto côté espagnol) séparent France et Espagne."},
+    {m:"geo",q:"Quelle est la capitale du Japon ?",r:"Tokyo",o:["Osaka", "Kyoto", "Tokyo", "Hiroshima"],e:"Tokyo est la capitale du Japon et la plus grande agglomération du monde."},
+    {m:"geo",q:"Quel pays est surnomm\u00e9 le \"pays du Soleil Levant\" ?",r:"Le Japon",o:["La Chine", "La Corée du Sud", "Le Japon", "L'Inde"],e:"Le Japon (Nihon = \"origine du soleil\") est à l'est de l'Asie."},
+    {m:"geo",q:"Quel est le nom du canal qui relie la mer Rouge \u00e0 la M\u00e9diterran\u00e9e ?",r:"Le canal de Suez",o:["Le canal de Panama", "Le canal de Suez", "Le détroit de Gibraltar", "Le canal de Kiel"],e:"Le canal de Suez (inauguré en 1869) raccourcit considérablement la route maritime Europe-Asie."},
+  ],
+  "6e5e": [
+    {m:"maths",q:"D\u00e9veloppe : 3(x + 4)",r:"3x + 12",o:["3x + 4", "3x + 12", "x + 12", "3 + 12x"],e:"3(x + 4) = 3x + 12."},
+    {m:"maths",q:"Quelle est la valeur de x dans : 2x + 5 = 13 ?",r:"x = 4",o:["x = 8", "x = 4", "x = 6", "x = 3"],e:"2x = 8 → x = 4."},
+    {m:"maths",q:"Calcule l'aire d'un cercle de rayon 5 cm (\u03c0 \u2248 3,14).",r:"78,5 cm\u00b2",o:["31,4 cm²", "78,5 cm²", "25 cm²", "15,7 cm²"],e:"A = π × r² = 3,14 × 25 = 78,5 cm²."},
+    {m:"maths",q:"Quel est le volume d'un cube de c\u00f4t\u00e9 4 cm ?",r:"64 cm\u00b3",o:["16 cm³", "48 cm³", "64 cm³", "96 cm³"],e:"V = 4³ = 64 cm³."},
+    {m:"maths",q:"Simplifie la fraction 18/24.",r:"3/4",o:["6/8", "3/4", "9/12", "2/3"],e:"18 ÷ 6 = 3 ; 24 ÷ 6 = 4 → 3/4."},
+    {m:"maths",q:"Quelle est la proportion de 15 sur 60 ?",r:"25%",o:["15%", "20%", "25%", "30%"],e:"15/60 = 1/4 = 25%."},
+    {m:"maths",q:"Calcule : \u22123 + (\u22125)",r:"\u22128",o:["−2", "8", "−8", "2"],e:"−3 + (−5) = −8 (somme de négatifs)."},
+    {m:"maths",q:"Quelle est la m\u00e9diane de : 3, 5, 7, 9, 11 ?",r:"7",o:["5", "7", "9", "6"],e:"La valeur centrale d'une série ordonnée de 5 éléments est le 3e : 7."},
+    {m:"maths",q:"Convertis 2,4 en fraction irr\u00e9ductible.",r:"12/5",o:["24/10", "12/5", "6/2", "4/2"],e:"2,4 = 24/10 = 12/5 (PGCD = 2)."},
+    {m:"maths",q:"Quel est le PPCM de 4 et 6 ?",r:"12",o:["6", "8", "12", "24"],e:"Multiples de 4 : 4,8,12… Multiples de 6 : 6,12… PPCM = 12."},
+    {m:"fr",q:"Quel est le temps de \"j'avais mang\u00e9\" ?",r:"Plus-que-parfait",o:["Imparfait", "Passé composé", "Plus-que-parfait", "Conditionnel"],e:"\"Avais mangé\" = imparfait + participe passé = plus-que-parfait."},
+    {m:"fr",q:"Identifie la figure de style : \"La vie est un long fleuve tranquille.\"",r:"M\u00e9taphore",o:["Comparaison", "Métaphore", "Antithèse", "Hyperbole"],e:"Métaphore = assimilation sans mot comparatif (≠ comparaison avec \"comme\")."},
+    {m:"fr",q:"Quel auteur a \u00e9crit \"Le Petit Prince\" ?",r:"Antoine de Saint-Exup\u00e9ry",o:["Jules Verne", "Victor Hugo", "Antoine de Saint-Exupéry", "Guy de Maupassant"],e:"\"Le Petit Prince\" (1943) est de Saint-Exupéry."},
+    {m:"fr",q:"Quel est le COD dans \"Elle lit un roman passionnant\" ?",r:"un roman passionnant",o:["Elle", "lit", "un roman passionnant", "passionnant"],e:"COD = 'lire quoi ?' → 'un roman passionnant'."},
+    {m:"fr",q:"Dans quelle figure de style compare-t-on deux choses avec \"comme\" ?",r:"La comparaison",o:["La métaphore", "La comparaison", "L'antithèse", "L'hyperbole"],e:"'Il est fort comme un lion' → comparaison (avec 'comme')."},
+    {m:"fr",q:"Quel mode verbal exprime un ordre ?",r:"L'imp\u00e9ratif",o:["L'indicatif", "Le subjonctif", "L'impératif", "L'infinitif"],e:"\"Mange tes légumes !\" = impératif présent."},
+    {m:"fr",q:"Qu'est-ce qu'un roman d'aventure ?",r:"Un r\u00e9cit d'action haletant avec p\u00e9rip\u00e9ties",o:["Un récit d'amour", "Un récit d'action haletant avec péripéties", "Un roman historique", "Un roman policier"],e:"Jules Verne, Alexandre Dumas sont des maîtres du roman d'aventure."},
+    {m:"fr",q:"Quel est le pluriel de \"bail\" ?",r:"bails",o:["bails", "bailes", "baux", "bailx"],e:"\"Bail\" → \"bails\" (-al/-ail → -aux)."},
+    {m:"fr",q:"Comment appelle-t-on un mot qui appartient \u00e0 la m\u00eame famille qu'un autre ?",r:"Un d\u00e9riv\u00e9 (mot de la m\u00eame famille)",o:["Un synonyme", "Un antonyme", "Un dérivé (mot de la même famille)", "Un homonyme"],e:"\"Soleil\", \"ensoleillé\", \"solaire\" appartiennent à la même famille lexicale."},
+    {m:"fr",q:"Quel est le type de phrase : \"Comme ce paysage est beau !\" ?",r:"Phrase exclamative",o:["Phrase déclarative", "Phrase interrogative", "Phrase exclamative", "Phrase injonctive"],e:"La phrase exclamative exprime une émotion forte et se termine par !"},
+    {m:"hist",q:"En quelle ann\u00e9e d\u00e9bute la R\u00e9volution fran\u00e7aise ?",r:"1789",o:["1776", "1789", "1799", "1815"],e:"Prise de la Bastille = 14 juillet 1789."},
+    {m:"hist",q:"Qui \u00e9tait Jules C\u00e9sar ?",r:"Un g\u00e9n\u00e9ral et homme politique romain",o:["Un pharaon égyptien", "Un roi grec", "Un général et homme politique romain", "Un pape"],e:"Jules César fut général, dictateur de Rome, assassiné en -44."},
+    {m:"hist",q:"Quel empire a \u00e9t\u00e9 fond\u00e9 par Charlemagne en 800 ?",r:"L'Empire carolingien",o:["L'Empire romain", "L'Empire carolingien", "Le Saint-Empire", "L'Empire byzantin"],e:"Charlemagne couronné le 25 décembre 800."},
+    {m:"hist",q:"Comment s'appelait la civilisation d\u00e9velopp\u00e9e en Gr\u00e8ce antique ?",r:"La civilisation grecque (Hellade)",o:["La civilisation romaine", "La civilisation grecque (Hellade)", "La civilisation perse", "La civilisation égéenne"],e:"La Grèce antique a développé la démocratie, la philosophie, les arts et sciences."},
+    {m:"hist",q:"Quel \u00e9v\u00e9nement a mis fin \u00e0 l'Empire romain d'Occident ?",r:"La chute de Rome en 476 ap. J.-C.",o:["La naissance de Jésus-Christ", "La chute de Rome en 476 ap. J.-C.", "La mort de Jules César", "L'invasion de la Gaule"],e:"En 476, Odoacre renverse Romulus Augustule → fin de l'Empire romain d'Occident."},
+    {m:"hist",q:"Qu'est-ce que la Renaissance ?",r:"Un mouvement culturel de red\u00e9couverte de l'Antiquit\u00e9 (XVe-XVIe s.)",o:["La réforme protestante", "Un mouvement culturel de redécouverte de l'Antiquité (XVe-XVIe s.)", "La Révolution industrielle", "Les Lumières"],e:"La Renaissance (Italie → Europe) = renouveau artistique, scientifique, humaniste."},
+    {m:"hist",q:"Qui a peint la Joconde ?",r:"L\u00e9onard de Vinci",o:["Michel-Ange", "Raphaël", "Léonard de Vinci", "Botticelli"],e:"La Joconde (vers 1503) est de Léonard de Vinci. Elle est exposée au Louvre."},
+    {m:"hist",q:"Qu'est-ce que la f\u00e9odalit\u00e9 ?",r:"Un syst\u00e8me o\u00f9 les seigneurs donnent des terres aux vassaux contre fid\u00e9lit\u00e9",o:["Un système républicain", "Un système où les seigneurs donnent des terres aux vassaux contre fidélité", "La démocratie athénienne", "Le régime impérial"],e:"La féodalité = hiérarchie roi → grands seigneurs → chevaliers → serfs."},
+    {m:"hist",q:"Quel si\u00e8cle est le \"si\u00e8cle des Lumi\u00e8res\" ?",r:"Le XVIIIe si\u00e8cle",o:["Le XVIe siècle", "Le XVIIe siècle", "Le XVIIIe siècle", "Le XIXe siècle"],e:"Les Lumières (Voltaire, Rousseau, Diderot) = XVIIIe siècle (1700-1800)."},
+    {m:"hist",q:"Quel \u00e9tait le r\u00f4le d'Ath\u00e8nes dans la Gr\u00e8ce antique ?",r:"Elle a invent\u00e9 la d\u00e9mocratie",o:["Elle était la plus puissante militairement", "Elle a inventé la démocratie", "Elle dominait la Méditerranée", "Elle était la capitale de la Perse"],e:"Clisthène instaure la démocratie à Athènes vers -508."},
+    {m:"sci",q:"Quelle est la formule chimique de l'eau ?",r:"H\u2082O",o:["HO", "H₂O", "H₂O₂", "OH"],e:"L'eau = 2 atomes d'hydrogène + 1 atome d'oxygène."},
+    {m:"sci",q:"Quel organe filtre le sang dans le corps humain ?",r:"Le rein",o:["Le foie", "Le cœur", "Le rein", "Le poumon"],e:"Les reins filtrent le sang et produisent l'urine."},
+    {m:"sci",q:"Quelle force maintient les plan\u00e8tes en orbite ?",r:"La gravitation",o:["Le magnétisme", "La gravitation", "L'électricité", "La friction"],e:"Newton : la gravitation maintient les planètes en orbite."},
+    {m:"sci",q:"Quel est le num\u00e9ro atomique de l'hydrog\u00e8ne ?",r:"1",o:["1", "2", "6", "8"],e:"L'hydrogène (H) est l'élément le plus simple : Z = 1 (1 proton)."},
+    {m:"sci",q:"Comment appelle-t-on les roches issues d'un volcan ?",r:"Roches magmatiques",o:["Roches sédimentaires", "Roches magmatiques", "Roches métamorphiques", "Roches calcaires"],e:"Le magma refroidi → roches magmatiques (basalte, granite)."},
+    {m:"sci",q:"Qu'est-ce que la biodiversit\u00e9 ?",r:"La vari\u00e9t\u00e9 du vivant (esp\u00e8ces, g\u00e8nes, \u00e9cosyst\u00e8mes)",o:["La diversité des minéraux", "La variété du vivant (espèces, gènes, écosystèmes)", "La diversité des reliefs", "La diversité culturelle"],e:"La biodiversité = diversité des espèces vivantes et de leurs interactions."},
+    {m:"sci",q:"Quel est le r\u00f4le des poumons ?",r:"\u00c9changer O\u2082 et CO\u2082 entre l'air et le sang",o:["Pomper le sang", "Échanger O₂ et CO₂ entre l'air et le sang", "Filtrer les toxines", "Produire les hormones"],e:"Les poumons permettent les échanges gazeux : on inspire O₂, on expire CO₂."},
+    {m:"sci",q:"Comment appelle-t-on un animal qui se nourrit d'insectes ?",r:"Un insectivore",o:["Un herbivore", "Un carnivore", "Un insectivore", "Un omnivore"],e:"Insectivore = qui mange des insectes (ex : hérisson, chauve-souris)."},
+    {m:"sci",q:"Qu'est-ce qu'une cellule ?",r:"L'unit\u00e9 de base du vivant",o:["Une molécule", "L'unité de base du vivant", "Un organe", "Un tissu"],e:"Tous les êtres vivants sont composés d'une ou plusieurs cellules."},
+    {m:"sci",q:"Quel est l'\u00e9tat de l'eau \u00e0 100\u00b0C sous pression atmosph\u00e9rique normale ?",r:"Vapeur (gazeux)",o:["Liquide", "Glace", "Vapeur (gazeux)", "Gel"],e:"L'eau bout à 100°C (pression normale) et se transforme en vapeur."},
+    {m:"geo",q:"Quel est le plus long fleuve du monde ?",r:"Le Nil (ou l'Amazone)",o:["Le Mississippi", "Le Nil (ou l'Amazone)", "Le Yangtsé", "Le Congo"],e:"Le Nil (~6 650 km) et l'Amazone (~6 400 km) se disputent le titre."},
+    {m:"geo",q:"Quelle mer s\u00e9pare l'Europe de l'Afrique du Nord ?",r:"La M\u00e9diterran\u00e9e",o:["La mer Rouge", "L'Atlantique", "La Méditerranée", "La mer Noire"],e:"La Méditerranée sépare l'Europe du Maghreb."},
+    {m:"geo",q:"Combien de d\u00e9partements compte la France m\u00e9tropolitaine ?",r:"96",o:["90", "95", "96", "101"],e:"La France métropolitaine compte 96 départements."},
+    {m:"geo",q:"Quelle est la capitale du Maroc ?",r:"Rabat",o:["Casablanca", "Marrakech", "Rabat", "Fès"],e:"Rabat est la capitale politique du Maroc (Casablanca est la capitale économique)."},
+    {m:"geo",q:"Quel fleuve est le plus long d'Europe ?",r:"La Volga",o:["Le Rhin", "Le Danube", "La Volga", "La Loire"],e:"La Volga (3 530 km) est le plus long fleuve d'Europe."},
+    {m:"geo",q:"Dans quel pays se trouve le Machu Picchu ?",r:"Le P\u00e9rou",o:["Le Mexique", "Le Brésil", "Le Pérou", "La Colombie"],e:"Le Machu Picchu est une cité inca perchée dans les Andes du Pérou."},
+    {m:"geo",q:"Quel d\u00e9troit s\u00e9pare l'Afrique de l'Europe ?",r:"Le d\u00e9troit de Gibraltar",o:["Le canal de Suez", "Le détroit de Gibraltar", "Le détroit de Bering", "La mer Rouge"],e:"Le détroit de Gibraltar (14 km) sépare l'Espagne du Maroc."},
+    {m:"geo",q:"Quelle est la ville la plus peupl\u00e9e d'Afrique ?",r:"Lagos",o:["Le Caire", "Lagos", "Kinshasa", "Johannesburg"],e:"Lagos (Nigeria) dépasse 15 millions d'habitants."},
+    {m:"geo",q:"Sur quel continent se trouve l'Australie ?",r:"Oc\u00e9anie",o:["Asie", "Afrique", "Amérique", "Océanie"],e:"L'Australie est le continent de l'Océanie."},
+    {m:"geo",q:"Quelle est la capitale de la Chine ?",r:"P\u00e9kin (Beijing)",o:["Shanghai", "Hong Kong", "Pékin (Beijing)", "Canton"],e:"Pékin (Beijing) est la capitale de la République populaire de Chine."},
+  ],
+  "4e3e": [
+    {m:"maths",q:"Factoriser : x\u00b2 \u2212 9",r:"(x\u22123)(x+3)",o:["(x−3)²", "(x−3)(x+3)", "(x+3)²", "x(x−9)"],e:"Identité remarquable : a²−b² = (a−b)(a+b)."},
+    {m:"maths",q:"R\u00e9soudre : x\u00b2 \u2212 5x + 6 = 0",r:"x=2 ou x=3",o:["x=1 ou x=6", "x=2 ou x=3", "x=−2 ou x=−3", "x=0 ou x=5"],e:"Δ = 25−24 = 1 → x = (5±1)/2 → x=3 ou x=2."},
+    {m:"maths",q:"Quelle est la valeur de sin(30\u00b0) ?",r:"0,5",o:["0", "0,5", "√2/2", "1"],e:"sin(30°) = 1/2 = 0,5."},
+    {m:"maths",q:"Dans un triangle rectangle (cath\u00e8tes 3 et 4), quelle est l'hypot\u00e9nuse ?",r:"5",o:["6", "5", "7", "√7"],e:"Pythagore : h² = 9+16 = 25 → h = 5."},
+    {m:"maths",q:"Quel est le r\u00e9sultat de 2\u00b3 \u00d7 2\u2074 ?",r:"2\u2077 = 128",o:["2¹² = 4096", "2⁷ = 128", "4⁶", "2⁶ = 64"],e:"aᵐ × aⁿ = aᵐ⁺ⁿ → 2⁷ = 128."},
+    {m:"maths",q:"Quelle est la valeur de cos(0\u00b0) ?",r:"1",o:["0", "0,5", "1", "−1"],e:"cos(0°) = 1."},
+    {m:"maths",q:"R\u00e9soudre : 3x \u2212 7 = 2x + 5",r:"x = 12",o:["x = 2", "x = 12", "x = −12", "x = 6"],e:"3x − 2x = 5 + 7 → x = 12."},
+    {m:"maths",q:"Quelle est la formule de l'aire d'un triangle ?",r:"base \u00d7 hauteur \u00f7 2",o:["base × hauteur", "base × hauteur ÷ 2", "côté²", "π × r²"],e:"A = (b × h) / 2."},
+    {m:"maths",q:"Qu'est-ce qu'un nombre premier ?",r:"Un entier divisible uniquement par 1 et lui-m\u00eame",o:["Un entier pair", "Un entier divisible uniquement par 1 et lui-même", "Un entier négatif", "Un multiple de 10"],e:"Ex : 2, 3, 5, 7, 11, 13… sont des nombres premiers."},
+    {m:"maths",q:"Calcule : (\u22124)\u00b2 \u2212 3 \u00d7 (\u22122)",r:"22",o:["10", "22", "16", "28"],e:"(−4)² = 16 ; 3×(−2) = −6 ; 16 − (−6) = 16 + 6 = 22."},
+    {m:"fr",q:"Quel est le subjonctif pr\u00e9sent de \"\u00eatre\" \u00e0 la 1re personne ?",r:"que je sois",o:["que je suis", "que je sois", "que j'étais", "que je serai"],e:"Subjonctif de \"être\" : que je sois, que tu sois..."},
+    {m:"fr",q:"Quel auteur a \u00e9crit \"Germinal\" ?",r:"\u00c9mile Zola",o:["Victor Hugo", "Gustave Flaubert", "Émile Zola", "Honoré de Balzac"],e:"\"Germinal\" (1885) est un roman naturaliste de Zola."},
+    {m:"fr",q:"Qu'est-ce qu'une antith\u00e8se ?",r:"Opposition de deux id\u00e9es contraires",o:["Répétition d'un mot", "Exagération", "Opposition de deux idées contraires", "Comparaison"],e:"Ex : \"l'obscure clarté\" — deux termes de sens opposés."},
+    {m:"fr",q:"Quel est le mode de \"je mangerais\" ?",r:"Conditionnel",o:["Subjonctif", "Impératif", "Conditionnel", "Indicatif"],e:"\"Mangerais\" = conditionnel présent."},
+    {m:"fr",q:"Qu'est-ce que le style indirect ?",r:"Retranscrire les paroles de quelqu'un dans sa propre phrase",o:["Citer mot à mot les paroles", "Retranscrire les paroles de quelqu'un dans sa propre phrase", "Un dialogue", "Une narration omnisciente"],e:"Style indirect : \"Il a dit qu'il viendrait.\" (≠ \"Je viendrai.\")"},
+    {m:"fr",q:"Qu'est-ce qu'une hyperbole ?",r:"Une exag\u00e9ration pour marquer les esprits",o:["Une métaphore", "Une exagération pour marquer les esprits", "Une comparaison", "Une allitération"],e:"Ex : \"Je meurs de faim !\" = hyperbole."},
+    {m:"fr",q:"Quel est le pass\u00e9 simple de \"avoir\" \u00e0 la 3e personne du pluriel ?",r:"ils eurent",o:["ils ont eu", "ils eurent", "ils avaient", "ils auraient"],e:"Passé simple de \"avoir\" : j'eus, tu eus, il eut, nous eûmes, vous eûtes, ils eurent."},
+    {m:"fr",q:"Qu'est-ce que le registre comique ?",r:"Un registre qui vise \u00e0 faire rire",o:["Un registre qui émeut", "Un registre qui vise à faire rire", "Un registre qui effraie", "Un registre qui argumente"],e:"La comédie, le vaudeville, le burlesque relèvent du registre comique."},
+    {m:"fr",q:"Quel auteur du XVIIe si\u00e8cle a \u00e9crit des Fables ?",r:"La Fontaine",o:["Molière", "Racine", "La Fontaine", "Corneille"],e:"Jean de La Fontaine (1621–1695) est l'auteur des célèbres Fables."},
+    {m:"fr",q:"Qu'est-ce qu'un GN (groupe nominal) ?",r:"Un nom et ses d\u00e9terminants/adjectifs",o:["Un groupe verbal", "Un nom et ses déterminants/adjectifs", "Un adverbe", "Une proposition"],e:"Ex : \"la grande maison rouge\" = déterminant + nom + adjectifs."},
+    {m:"hist",q:"Quelle date marque la fin de la 2nde Guerre mondiale en Europe ?",r:"8 mai 1945",o:["11 novembre 1918", "6 juin 1944", "8 mai 1945", "2 septembre 1945"],e:"L'Allemagne capitule le 8 mai 1945."},
+    {m:"hist",q:"Qui a proclam\u00e9 la Ve R\u00e9publique en 1958 ?",r:"Charles de Gaulle",o:["François Mitterrand", "Charles de Gaulle", "Georges Pompidou", "René Coty"],e:"De Gaulle revient au pouvoir en 1958 et fonde la Ve République."},
+    {m:"hist",q:"Qu'est-ce que la D\u00e9claration des droits de l'Homme de 1789 ?",r:"Un texte proclamant les droits naturels de l'homme",o:["Un traité entre pays", "Un texte proclamant les droits naturels de l'homme", "Une loi sur les impôts", "Le premier code pénal"],e:"Adoptée le 26 août 1789, elle énonce les droits universels."},
+    {m:"hist",q:"Qu'est-ce que la R\u00e9volution industrielle ?",r:"Transformation des modes de production avec machines et usines (XVIIIe-XIXe s.)",o:["Une révolution politique", "Transformation des modes de production avec machines et usines (XVIIIe-XIXe s.)", "La colonisation", "La mondialisation"],e:"Née en Angleterre vers 1760, la Révolution industrielle transforme l'économie."},
+    {m:"hist",q:"Qu'est-ce que l'esclavage ?",r:"La r\u00e9duction d'\u00eatres humains \u00e0 l'\u00e9tat de propri\u00e9t\u00e9",o:["Le servage médiéval", "La réduction d'êtres humains à l'état de propriété", "La décolonisation", "Le travail forcé moderne"],e:"L'esclavage a été pratiqué pendant des siècles, aboli progressivement au XIXe s."},
+    {m:"hist",q:"En quelle ann\u00e9e Napol\u00e9on est-il couronn\u00e9 Empereur ?",r:"1804",o:["1799", "1804", "1812", "1815"],e:"Napoléon se couronne Empereur le 2 décembre 1804 à Notre-Dame de Paris."},
+    {m:"hist",q:"Qu'est-ce que la colonisation ?",r:"L'appropriation de territoires \u00e9trangers par une puissance",o:["La décolonisation", "L'appropriation de territoires étrangers par une puissance", "La mondialisation", "L'immigration"],e:"Les puissances européennes colonisent l'Afrique, l'Asie, les Amériques."},
+    {m:"hist",q:"Quelle bataille de 1914 marque le d\u00e9but de la guerre de tranch\u00e9es ?",r:"La bataille de la Marne",o:["Verdun", "La Somme", "La bataille de la Marne", "Ypres"],e:"La bataille de la Marne (septembre 1914) stoppe l'avance allemande, début de la guerre de position."},
+    {m:"hist",q:"Qu'est-ce que la R\u00e9sistance pendant la 2e Guerre mondiale ?",r:"Le mouvement clandestin contre l'occupation nazie",o:["L'armée française régulière", "Le mouvement clandestin contre l'occupation nazie", "Les forces alliées", "Le gouvernement de Vichy"],e:"La Résistance (Jean Moulin…) combattait l'occupant nazi en France."},
+    {m:"hist",q:"Quel trait\u00e9 a mis fin \u00e0 la Premi\u00e8re Guerre mondiale ?",r:"Le trait\u00e9 de Versailles (1919)",o:["Le traité de Paris", "Le traité de Versailles (1919)", "L'armistice de Rethondes", "Le traité de Francfort"],e:"Le traité de Versailles est signé le 28 juin 1919."},
+    {m:"sci",q:"Quelle est la vitesse de la lumi\u00e8re dans le vide ?",r:"300 000 km/s",o:["150 000 km/s", "300 000 km/s", "1 000 km/s", "30 000 km/s"],e:"c ≈ 3×10⁸ m/s = 300 000 km/s."},
+    {m:"sci",q:"Quel est le num\u00e9ro atomique de l'oxyg\u00e8ne ?",r:"8",o:["6", "7", "8", "16"],e:"O a Z = 8 (8 protons)."},
+    {m:"sci",q:"Quelle est la loi d'Ohm ?",r:"U = R \u00d7 I",o:["P = U × I", "U = R × I", "F = m × a", "E = mc²"],e:"Tension (V) = Résistance (Ω) × Intensité (A)."},
+    {m:"sci",q:"Comment appelle-t-on la division cellulaire qui donne 4 cellules haplo\u00efdes ?",r:"M\u00e9iose",o:["Mitose", "Méiose", "Cytocinèse", "Fission"],e:"Méiose → 4 gamètes. Mitose → 2 cellules identiques."},
+    {m:"sci",q:"Qu'est-ce que le pH ?",r:"Une mesure de l'acidit\u00e9 d'une solution (0 \u00e0 14)",o:["Une mesure de la température", "Une mesure de l'acidité d'une solution (0 à 14)", "Une unité de masse", "Une mesure de la vitesse"],e:"pH < 7 = acide ; pH 7 = neutre ; pH > 7 = basique."},
+    {m:"sci",q:"Quel est le symbole chimique du sodium ?",r:"Na",o:["So", "Na", "Sd", "Sn"],e:"Sodium vient du latin \"Natrium\" → symbole Na."},
+    {m:"sci",q:"Qu'est-ce que l'\u00e9nergie cin\u00e9tique ?",r:"L'\u00e9nergie d'un objet en mouvement",o:["L'énergie stockée", "L'énergie d'un objet en mouvement", "L'énergie thermique", "L'énergie chimique"],e:"Ec = ½mv². Plus un objet est lourd et rapide, plus son énergie cinétique est grande."},
+    {m:"sci",q:"Quel est le r\u00f4le des globules rouges ?",r:"Transporter l'oxyg\u00e8ne",o:["Combattre les infections", "Transporter l'oxygène", "Coaguler le sang", "Produire des hormones"],e:"Les globules rouges (hématies) transportent O₂ grâce à l'hémoglobine."},
+    {m:"sci",q:"Qu'est-ce que la tectonique des plaques ?",r:"Le mouvement des plaques de la lithosph\u00e8re",o:["L'étude des séismes", "Le mouvement des plaques de la lithosphère", "La formation des nuages", "La circulation océanique"],e:"La Terre est divisée en plaques qui se déplacent, provoquant séismes et volcans."},
+    {m:"sci",q:"Quelle est l'unit\u00e9 de mesure de la force ?",r:"Le Newton (N)",o:["Le joule", "Le watt", "Le Newton (N)", "Le pascal"],e:"La force se mesure en Newtons (N). 1 N = 1 kg·m/s²."},
+    {m:"geo",q:"Quel pays poss\u00e8de la plus grande population (depuis 2023) ?",r:"L'Inde",o:["La Chine", "L'Inde", "Les États-Unis", "L'Indonésie"],e:"En 2023, l'Inde dépasse la Chine."},
+    {m:"geo",q:"Quel d\u00e9troit s\u00e9pare l'Europe de l'Afrique ?",r:"Le d\u00e9troit de Gibraltar",o:["Le canal de Suez", "Le détroit de Gibraltar", "Le détroit de Bering", "Le canal de Panama"],e:"Gibraltar sépare l'Espagne du Maroc."},
+    {m:"geo",q:"Quelle est la ville la plus peupl\u00e9e d'Afrique ?",r:"Lagos",o:["Le Caire", "Lagos", "Kinshasa", "Johannesburg"],e:"Lagos (Nigeria) = plus de 15 millions d'habitants."},
+    {m:"geo",q:"Quel est le plus grand continent par superficie ?",r:"L'Asie",o:["L'Afrique", "L'Asie", "L'Amérique", "L'Europe"],e:"L'Asie (44 millions de km²) est le plus grand et le plus peuplé des continents."},
+    {m:"geo",q:"Dans quel pays se trouve la ville de New York ?",r:"Les \u00c9tats-Unis",o:["Le Canada", "Les États-Unis", "Le Mexique", "Le Royaume-Uni"],e:"New York est la plus grande ville des États-Unis."},
+    {m:"geo",q:"Quelle est la capitale de l'Australie ?",r:"Canberra",o:["Sydney", "Melbourne", "Canberra", "Brisbane"],e:"Canberra (et non Sydney) est la capitale de l'Australie."},
+    {m:"geo",q:"Quel pays est travers\u00e9 par l'\u00e9quateur et le m\u00e9ridien de Greenwich ?",r:"Le Gabon (pour l'\u00e9quateur) / Ghana (Greenwich)",o:["La France", "Le Gabon (pour l'équateur) / Ghana (Greenwich)", "Le Brésil", "Le Nigeria"],e:"L'équateur passe par le Gabon et le méridien 0° par le Ghana (et le Royaume-Uni)."},
+    {m:"geo",q:"Qu'est-ce qu'une m\u00e9galopole ?",r:"Un ensemble de m\u00e9tropoles qui fusionnent",o:["Une très grande ville isolée", "Un ensemble de métropoles qui fusionnent", "Un quartier de gratte-ciels", "Un port important"],e:"Ex : BosWash (Boston→Washington) = mégalopole américaine."},
+    {m:"geo",q:"Quel pays est surnomm\u00e9 \"le g\u00e9ant endormi\" pour ses ressources ?",r:"La Russie",o:["La Chine", "La Russie", "Le Brésil", "Le Canada"],e:"La Russie possède d'énormes réserves de gaz, pétrole, minerais."},
+    {m:"geo",q:"Sur quelle \u00eele se trouve Paris ?",r:"L'\u00eele de la Cit\u00e9 (au c\u0153ur de la Seine)",o:["Aucune île", "L'île de la Cité (au cœur de la Seine)", "L'île Saint-Louis", "L'île de Ré"],e:"Paris s'est développé autour de l'île de la Cité, berceau de la ville."},
+  ],
+  "2de": [
+    {m:"maths",q:"Quelle est la d\u00e9riv\u00e9e de f(x) = 3x\u00b2 + 2x \u2212 1 ?",r:"f'(x) = 6x + 2",o:["f'(x) = 6x", "f'(x) = 6x + 2", "f'(x) = 3x + 2", "f'(x) = 6x² + 2"],e:"(3x²)' = 6x, (2x)' = 2, (−1)' = 0."},
+    {m:"maths",q:"Que vaut cos(60\u00b0) ?",r:"0,5",o:["0", "0,5", "√3/2", "1"],e:"cos(60°) = 1/2 = 0,5."},
+    {m:"maths",q:"R\u00e9soudre : 2x \u2212 3 > 7",r:"x > 5",o:["x > 2", "x > 5", "x < 5", "x > 10"],e:"2x > 10 → x > 5."},
+    {m:"maths",q:"Calculer log\u2081\u2080(1000)",r:"3",o:["2", "3", "4", "10"],e:"log₁₀(10³) = 3."},
+    {m:"maths",q:"Si f(x) = e^x, que vaut f'(x) ?",r:"f'(x) = e^x",o:["f'(x) = x·e^(x−1)", "f'(x) = e^x", "f'(x) = 1", "f'(x) = e"],e:"La dérivée de e^x est e^x."},
+    {m:"maths",q:"Quelle est la valeur de sin(45\u00b0) ?",r:"\u221a2/2 \u2248 0,707",o:["0,5", "√2/2 ≈ 0,707", "√3/2", "1"],e:"sin(45°) = √2/2."},
+    {m:"maths",q:"Donner l'\u00e9quation d'une droite de pente 2 passant par (0, 3).",r:"y = 2x + 3",o:["y = 3x + 2", "y = 2x + 3", "y = 2x − 3", "y = x + 3"],e:"y = ax + b avec a=2 (pente) et b=3 (ordonnée à l'origine)."},
+    {m:"maths",q:"D\u00e9velopper : (x + 3)\u00b2",r:"x\u00b2 + 6x + 9",o:["x² + 3", "x² + 6x + 9", "x² + 9", "2x + 6"],e:"(a+b)² = a² + 2ab + b² = x² + 6x + 9."},
+    {m:"maths",q:"Quelle est la probabilit\u00e9 d'obtenir un nombre pair en lan\u00e7ant un d\u00e9 ?",r:"1/2",o:["1/6", "1/3", "1/2", "2/3"],e:"Nombres pairs sur un dé : 2, 4, 6 → P = 3/6 = 1/2."},
+    {m:"maths",q:"Calculer : \u221a144",r:"12",o:["11", "12", "13", "14"],e:"√144 = 12 car 12² = 144."},
+    {m:"fr",q:"Qu'est-ce que le roman \u00e9pistolaire ?",r:"Un roman \u00e9crit sous forme de lettres",o:["Un roman d'aventure", "Un roman policier", "Un roman écrit sous forme de lettres", "Un roman historique"],e:"Ex. \"Les Liaisons dangereuses\" de Laclos."},
+    {m:"fr",q:"\u00c0 quel si\u00e8cle appartient le mouvement des Lumi\u00e8res ?",r:"XVIIIe si\u00e8cle",o:["XVIe", "XVIIe", "XVIIIe siècle", "XIXe"],e:"Les Lumières = 1700s (Voltaire, Rousseau, Diderot)."},
+    {m:"fr",q:"Quel auteur a \u00e9crit \"Candide\" ?",r:"Voltaire",o:["Montesquieu", "Rousseau", "Voltaire", "Diderot"],e:"\"Candide ou l'Optimisme\" (1759) est de Voltaire."},
+    {m:"fr",q:"Qu'est-ce qu'un oxymore ?",r:"Association de deux termes contradictoires",o:["Exagération", "Association de deux termes contradictoires", "Répétition", "Personnification"],e:"Ex. \"obscure clarté\" (Corneille)."},
+    {m:"fr",q:"Quel est le registre dominant dans la trag\u00e9die classique ?",r:"Le registre tragique",o:["Le comique", "Le lyrique", "Le tragique", "L'épique"],e:"La tragédie = héros voués à la mort, registre tragique/pathétique."},
+    {m:"fr",q:"Qu'est-ce que l'allit\u00e9ration ?",r:"R\u00e9p\u00e9tition d'un m\u00eame son consonantique",o:["Répétition d'une voyelle", "Répétition d'un même son consonantique", "Une métaphore", "Une hyperbole"],e:"Ex. \"Pour qui sont ces serpents qui sifflent sur vos têtes ?\" (Racine)."},
+    {m:"fr",q:"Quel mouvement litt\u00e9raire valorise la passion, la nature, le moi ?",r:"Le romantisme",o:["Le classicisme", "Le romantisme", "Le réalisme", "Le surréalisme"],e:"Le romantisme (XIXe s.) : Victor Hugo, Lamartine, Musset."},
+    {m:"fr",q:"Qu'est-ce qu'une anaphore ?",r:"R\u00e9p\u00e9tition d'un mot ou groupe en d\u00e9but de phrase",o:["Répétition en fin de phrase", "Répétition d'un mot ou groupe en début de phrase", "Une figure de style sonore", "Une métaphore"],e:"Ex. \"Je veux… Je veux… Je veux…\" = anaphore."},
+    {m:"fr",q:"Quel est le genre de \"Ph\u00e8dre\" de Racine ?",r:"Trag\u00e9die",o:["Comédie", "Tragédie", "Tragi-comédie", "Drame romantique"],e:"\"Phèdre\" (1677) est une tragédie en 5 actes de Racine."},
+    {m:"fr",q:"Qu'est-ce que la vraisemblance dans le th\u00e9\u00e2tre classique ?",r:"L'action doit sembler possible et cr\u00e9dible",o:["L'histoire doit être réelle", "L'action doit sembler possible et crédible", "Les personnages doivent être historiques", "La pièce doit durer 3 heures"],e:"La vraisemblance = règle classique : tout doit paraître naturel et possible."},
+    {m:"hist",q:"Qu'est-ce que la mondialisation ?",r:"L'interd\u00e9pendance croissante des \u00e9conomies mondiales",o:["La création de l'ONU", "L'interdépendance croissante des économies mondiales", "La fin de la guerre froide", "La colonisation"],e:"La mondialisation = intégration économique, culturelle et politique mondiale."},
+    {m:"hist",q:"En quelle ann\u00e9e le mur de Berlin est-il tomb\u00e9 ?",r:"1989",o:["1975", "1985", "1989", "1991"],e:"Le mur de Berlin tombe le 9 novembre 1989."},
+    {m:"hist",q:"Que signifie l'acronyme ONU ?",r:"Organisation des Nations Unies",o:["Organisation Nationale Universelle", "Organisation des Nations Unies", "Office des Nations Utiles", "Organisation Nouvelle Universelle"],e:"L'ONU est fondée en 1945."},
+    {m:"hist",q:"Quelle est la date du D\u00e9barquement en Normandie ?",r:"6 juin 1944",o:["11 novembre 1918", "8 mai 1945", "6 juin 1944", "1er septembre 1939"],e:"Le Débarquement allié en Normandie (D-Day) = 6 juin 1944."},
+    {m:"hist",q:"Qui a cr\u00e9\u00e9 la th\u00e9orie de l'\u00e9volution des esp\u00e8ces ?",r:"Charles Darwin",o:["Gregor Mendel", "Louis Pasteur", "Charles Darwin", "Isaac Newton"],e:"Darwin publie \"L'Origine des espèces\" en 1859."},
+    {m:"hist",q:"Qu'est-ce que le colonialisme ?",r:"Domination politique et \u00e9conomique de territoires par des puissances \u00e9trang\u00e8res",o:["L'indépendance des pays", "Domination politique et économique de territoires par des puissances étrangères", "La mondialisation", "L'immigration"],e:"Le colonialisme européen (XIXe-XXe s.) = partage de l'Afrique, de l'Asie, des Amériques."},
+    {m:"hist",q:"Quel r\u00e9gime s'est instaur\u00e9 en Allemagne avec Hitler ?",r:"Le nazisme (IIIe Reich)",o:["Le fascisme", "Le communisme", "Le nazisme (IIIe Reich)", "La démocratie libérale"],e:"Hitler et le Parti nazi prennent le pouvoir en 1933."},
+    {m:"hist",q:"Qu'est-ce que la guerre froide ?",r:"Antagonisme USA-URSS sans conflit direct",o:["Un conflit armé entre USA et URSS", "Antagonisme USA-URSS sans conflit direct", "La colonisation de l'Asie", "Une guerre nucléaire"],e:"Guerre froide (1947–1991) = rivalité idéologique sans confrontation directe."},
+    {m:"hist",q:"Quand la Premi\u00e8re Guerre mondiale a-t-elle commenc\u00e9 ?",r:"1914",o:["1912", "1914", "1916", "1918"],e:"La WWI débute le 28 juillet 1914 avec la déclaration de guerre austro-hongroise à la Serbie."},
+    {m:"hist",q:"Que signifie OTAN ?",r:"Organisation du Trait\u00e9 de l'Atlantique Nord",o:["Organisation des Territoires Atlantiques Neutres", "Organisation du Traité de l'Atlantique Nord", "Organisation Transatlantique Armée Nationale", "Ordre des Territoires Alliés Nordiques"],e:"L'OTAN (NATO) = alliance militaire occidentale fondée en 1949."},
+    {m:"sci",q:"Quelle est l'unit\u00e9 du champ \u00e9lectrique ?",r:"V/m",o:["Tesla", "Newton", "V/m", "Coulomb"],e:"Le champ électrique E se mesure en V/m."},
+    {m:"sci",q:"Qu'est-ce que l'ADN ?",r:"L'acide d\u00e9soxyribonucl\u00e9ique, support de l'information g\u00e9n\u00e9tique",o:["Une protéine", "L'acide désoxyribonucléique, support de l'information génétique", "Un lipide", "Un glucide"],e:"L'ADN porte l'information génétique dans toutes les cellules vivantes."},
+    {m:"sci",q:"Quelle est la 2e loi de Newton ?",r:"\u03a3F = ma",o:["F = mv", "ΣF = ma", "E = mc²", "P = F/S"],e:"2e loi : somme des forces = masse × accélération."},
+    {m:"sci",q:"Quel est le pH d'une solution neutre \u00e0 25\u00b0C ?",r:"7",o:["0", "7", "14", "6"],e:"pH 7 = neutre ; pH < 7 = acide ; pH > 7 = basique."},
+    {m:"sci",q:"Quelle est la formule du dioxyde de carbone ?",r:"CO\u2082",o:["CO", "CO₂", "C₂O", "O₂C"],e:"Dioxyde de carbone = 1 atome de carbone + 2 atomes d'oxygène."},
+    {m:"sci",q:"Qu'est-ce que la densit\u00e9 ?",r:"Masse par unit\u00e9 de volume (\u03c1 = m/V)",o:["Volume d'un solide", "Masse par unité de volume (ρ = m/V)", "Force par unité de surface", "Énergie d'un système"],e:"ρ = m/V (kg/m³). L'eau a une densité de 1 000 kg/m³."},
+    {m:"sci",q:"Quel est le symbole chimique du fer ?",r:"Fe",o:["Fr", "Fe", "Fi", "Fn"],e:"Fer vient du latin \"Ferrum\" → symbole Fe."},
+    {m:"sci",q:"Qu'est-ce que la r\u00e9fraction de la lumi\u00e8re ?",r:"Changement de direction d'un rayon lumineux \u00e0 l'interface de deux milieux",o:["Réflexion de la lumière", "Changement de direction d'un rayon lumineux à l'interface de deux milieux", "Absorption de la lumière", "Dispersion de la lumière"],e:"La réfraction (loi de Snell-Descartes) explique pourquoi une paille paraît brisée dans l'eau."},
+    {m:"sci",q:"Quel organe produit la bile ?",r:"Le foie",o:["L'estomac", "Le foie", "Le pancréas", "La rate"],e:"Le foie produit la bile, qui aide à digérer les graisses."},
+    {m:"sci",q:"Quelle est l'unit\u00e9 de mesure de la pression ?",r:"Le pascal (Pa)",o:["Le newton", "Le pascal (Pa)", "Le joule", "Le watt"],e:"1 Pa = 1 N/m². Pression atmosphérique ≈ 101 325 Pa."},
+    {m:"geo",q:"Qu'est-ce qu'une m\u00e9galopole ?",r:"Un ensemble de grandes agglom\u00e9rations qui fusionnent",o:["Une très grande ville isolée", "Un ensemble de grandes agglomérations qui fusionnent", "Un quartier de gratte-ciels", "Un port important"],e:"Ex. \"BosWash\" (Boston→Washington)."},
+    {m:"geo",q:"Quel pays est \u00e0 la fois en Europe et en Asie ?",r:"La Turquie (et la Russie)",o:["L'Iran", "La Turquie (et la Russie)", "La Géorgie seulement", "L'Arménie"],e:"La Turquie et la Russie sont transcontinentales (Europe + Asie)."},
+    {m:"geo",q:"Quelle est la principale ressource des pays du Golfe Persique ?",r:"Le p\u00e9trole",o:["L'or", "Le coton", "Le pétrole", "L'uranium"],e:"Les pays du Golfe (Arabie Saoudite, EAU…) tirent leur richesse du pétrole."},
+    {m:"geo",q:"Quel est le plus grand pays d'Afrique par superficie ?",r:"L'Alg\u00e9rie",o:["Le Soudan", "La République démocratique du Congo", "L'Algérie", "La Libye"],e:"L'Algérie (2,38 millions km²) est le plus grand pays d'Afrique depuis l'indépendance du Soudan du Sud."},
+    {m:"geo",q:"Quelle organisation regroupe les pays d'Am\u00e9rique du Nord (libre-\u00e9change) ?",r:"L'ACEUM (ex-ALENA)",o:["L'ASEAN", "L'ACEUM (ex-ALENA)", "L'Union africaine", "Le MERCOSUR"],e:"L'ACEUM (Canada, États-Unis, Mexique) remplace l'ALENA depuis 2020."},
+    {m:"geo",q:"Dans quelle ville se trouve le si\u00e8ge de l'ONU ?",r:"New York",o:["Washington", "Genève", "New York", "Paris"],e:"Le siège principal de l'ONU est à New York (+ bureaux à Genève, Vienne, Nairobi)."},
+    {m:"geo",q:"Quelle cha\u00eene de montagnes borde l'ouest de l'Am\u00e9rique du Sud ?",r:"Les Andes",o:["Les Rocheuses", "Les Andes", "Le Drakensberg", "L'Atlas"],e:"Les Andes (7 000 km) sont la plus longue chaîne de montagnes du monde."},
+    {m:"geo",q:"Quel pays d'Asie est surnomm\u00e9 \"l'Inde du Pacifique\" ?",r:"L'Indon\u00e9sie",o:["La Malaisie", "L'Indonésie", "Les Philippines", "Le Vietnam"],e:"L'Indonésie = 4e pays le plus peuplé, archipel de 17 000 îles, au carrefour de l'Asie-Pacifique."},
+    {m:"geo",q:"Quel est le premier exportateur mondial de marchandises ?",r:"La Chine",o:["Les États-Unis", "L'Allemagne", "La Chine", "Le Japon"],e:"La Chine est le premier exportateur mondial depuis 2009."},
+    {m:"geo",q:"Quel fleuve est le plus long d'Am\u00e9rique du Sud ?",r:"L'Amazone",o:["Le Paraná", "L'Orénoque", "L'Amazone", "Le Río de la Plata"],e:"L'Amazone (6 400 km) traverse le Brésil et le Pérou."},
+  ],
+  "1re": [
+    {m:"maths",q:"Quelle est la primitive de f(x) = 2x + 1 ?",r:"F(x) = x\u00b2 + x + C",o:["F(x) = 2x² + 1", "F(x) = x² + x + C", "F(x) = 2x", "F(x) = x² + C"],e:"∫(2x+1)dx = x² + x + C."},
+    {m:"maths",q:"lim(x\u21920) sin(x)/x = ?",r:"1",o:["0", "1", "∞", "−1"],e:"Limite remarquable fondamentale."},
+    {m:"maths",q:"P(au moins un 6 avec 2 d\u00e9s) = ?",r:"11/36",o:["1/6", "1/3", "11/36", "1/36"],e:"1 − P(aucun 6) = 1 − (5/6)² = 11/36."},
+    {m:"maths",q:"Qu'est-ce qu'une suite arithm\u00e9tique ?",r:"Suite o\u00f9 chaque terme = pr\u00e9c\u00e9dent + raison r",o:["Suite où on multiplie", "Suite où chaque terme = précédent + raison r", "Suite de nombres premiers", "Suite décroissante"],e:"uₙ = u₀ + n·r. Ex : 2, 5, 8, 11 (r=3)."},
+    {m:"maths",q:"Quelle est la d\u00e9riv\u00e9e de ln(x) ?",r:"1/x",o:["1/x", "ln(x)/x", "x·ln(x)", "1"],e:"(ln x)' = 1/x."},
+    {m:"maths",q:"D\u00e9velopper : (2x \u2212 3)(x + 1)",r:"2x\u00b2 \u2212 x \u2212 3",o:["2x² + x − 3", "2x² − x − 3", "2x² − x + 3", "2x² − 3x − 3"],e:"2x·x + 2x·1 − 3·x − 3·1 = 2x² + 2x − 3x − 3 = 2x² − x − 3."},
+    {m:"maths",q:"Quelle est la valeur de (\u22122)\u2075 ?",r:"\u221232",o:["32", "−32", "−10", "10"],e:"(−2)⁵ = −(2⁵) = −32."},
+    {m:"maths",q:"Quelle est la somme des n premiers entiers : 1+2+\u2026+n = ?",r:"n(n+1)/2",o:["n²", "n(n+1)/2", "n(n−1)/2", "n²/2"],e:"Formule de Gauss : S = n(n+1)/2."},
+    {m:"maths",q:"Calculer : \u222b\u2081\u00b2 3x dx",r:"9/2",o:["3", "9/2", "6", "4"],e:"[3x²/2]₁² = 3×4/2 − 3×1/2 = 6 − 3/2 = 9/2."},
+    {m:"maths",q:"Si X suit la loi normale N(0,1), P(X < 0) = ?",r:"0,5",o:["0", "0,5", "0,25", "0,75"],e:"La loi normale centrée réduite est symétrique en 0, donc P(X < 0) = 0,5."},
+    {m:"fr",q:"Dans quel si\u00e8cle \u00e9crit Moli\u00e8re ?",r:"XVIIe si\u00e8cle",o:["XVIe", "XVIIe siècle", "XVIIIe", "XIXe"],e:"Molière (1622–1673) est l'emblème du classicisme sous Louis XIV."},
+    {m:"fr",q:"Quel est le mouvement litt\u00e9raire de Baudelaire ?",r:"Symbolisme / Parnasse",o:["Romantisme", "Réalisme", "Symbolisme / Parnasse", "Surréalisme"],e:"Baudelaire est précurseur du symbolisme."},
+    {m:"fr",q:"Qu'est-ce que la catharsis selon Aristote ?",r:"La purification des passions par le spectacle tragique",o:["La création d'une œuvre", "La purification des passions par le spectacle tragique", "La mise en scène du héros", "L'intrigue principale"],e:"Aristote : le spectateur purge ses passions (pitié, crainte) par identification."},
+    {m:"fr",q:"Quel auteur a \u00e9crit \"\u00c0 la recherche du temps perdu\" ?",r:"Marcel Proust",o:["André Gide", "Marcel Proust", "Paul Valéry", "Stendhal"],e:"Proust écrit cette œuvre en 7 volumes (1913–1927)."},
+    {m:"fr",q:"Qu'est-ce que la narration intradi\u00e9g\u00e9tique ?",r:"Le narrateur est un personnage de l'histoire",o:["Le narrateur est extérieur", "Le narrateur omniscient", "Le narrateur est un personnage de l'histoire", "La narration à la 3e personne"],e:"Intradiégétique = le narrateur appartient à l'univers narratif."},
+    {m:"fr",q:"Quel est le mouvement de Victor Hugo ?",r:"Romantisme",o:["Classicisme", "Romantisme", "Réalisme", "Naturalisme"],e:"Victor Hugo est le chef de file du romantisme français."},
+    {m:"fr",q:"Qu'est-ce que le r\u00e9alisme litt\u00e9raire ?",r:"Repr\u00e9senter la r\u00e9alit\u00e9 sociale avec pr\u00e9cision et objectivit\u00e9",o:["Exagérer la réalité", "Représenter la réalité sociale avec précision et objectivité", "Idéaliser les personnages", "Décrire l'imaginaire"],e:"Balzac, Stendhal, Flaubert sont des maîtres du réalisme."},
+    {m:"fr",q:"Qu'est-ce que le monologue int\u00e9rieur ?",r:"Retranscription du flux de pens\u00e9es d'un personnage",o:["Un dialogue avec soi-même", "Retranscription du flux de pensées d'un personnage", "Un discours prononcé seul", "Un aparté théâtral"],e:"Technique moderniste (Proust, Joyce) qui retranscrit la pensée."},
+    {m:"fr",q:"Quel auteur a \u00e9crit \"Madame Bovary\" ?",r:"Gustave Flaubert",o:["Stendhal", "Balzac", "Gustave Flaubert", "Zola"],e:"\"Madame Bovary\" (1857) est le chef-d'œuvre réaliste de Flaubert."},
+    {m:"fr",q:"Qu'est-ce qu'une ellipse narrative ?",r:"Un saut temporel dans le r\u00e9cit",o:["Une figure de style", "Un saut temporel dans le récit", "Une répétition", "Un résumé de l'action"],e:"L'ellipse = le narrateur passe sous silence une période de temps."},
+    {m:"hist",q:"Qu'est-ce que la Shoah ?",r:"L'extermination syst\u00e9matique des Juifs par les nazis",o:["La bataille de Stalingrad", "L'extermination systématique des Juifs par les nazis", "La capitulation de l'Allemagne", "Le Débarquement"],e:"La Shoah = génocide de 6 millions de Juifs planifié par le IIIe Reich."},
+    {m:"hist",q:"Quelle organisation d\u00e9fend les droits de l'homme cr\u00e9\u00e9e en 1948 ?",r:"La DUDH adopt\u00e9e par l'ONU",o:["L'OTAN", "La DUDH adoptée par l'ONU", "La CEE", "L'UNESCO seulement"],e:"La Déclaration universelle des droits de l'homme est adoptée le 10 décembre 1948."},
+    {m:"hist",q:"Qu'est-ce que la guerre froide ?",r:"Antagonisme USA-URSS sans conflit direct",o:["Un conflit armé entre USA et URSS", "Antagonisme USA-URSS sans conflit direct", "La colonisation de l'Asie", "Une guerre nucléaire"],e:"Guerre froide (1947–1991) = rivalité idéologique."},
+    {m:"hist",q:"Quel plan am\u00e9ricain a aid\u00e9 \u00e0 reconstruire l'Europe apr\u00e8s 1945 ?",r:"Le plan Marshall",o:["Le plan Schuman", "Le plan Marshall", "Le New Deal", "Le plan Beveridge"],e:"Le plan Marshall (1948) = aide économique américaine à l'Europe de l'Ouest."},
+    {m:"hist",q:"Qu'est-ce que la d\u00e9colonisation ?",r:"Processus d'ind\u00e9pendance des pays colonis\u00e9s apr\u00e8s 1945",o:["La colonisation de l'Asie", "Processus d'indépendance des pays colonisés après 1945", "La conquête de l'Afrique", "La mondialisation"],e:"Après 1945, les pays d'Afrique et d'Asie obtiennent leur indépendance."},
+    {m:"hist",q:"Qui \u00e9tait Nelson Mandela ?",r:"Leader anti-apartheid et 1er pr\u00e9sident noir d'Afrique du Sud",o:["Un leader africain-américain", "Leader anti-apartheid et 1er président noir d'Afrique du Sud", "Un leader du Mozambique", "Un chef révolutionnaire cubain"],e:"Mandela fut emprisonné 27 ans, puis élu président en 1994."},
+    {m:"hist",q:"Qu'est-ce que le g\u00e9nocide du Rwanda (1994) ?",r:"Massacre syst\u00e9matique des Tutsis par les Hutus",o:["Une guerre civile sierra-léonaise", "Massacre systématique des Tutsis par les Hutus", "Un conflit au Congo", "Une famine organisée"],e:"En 100 jours, environ 800 000 Tutsis et Hutus modérés ont été massacrés."},
+    {m:"hist",q:"Qu'est-ce que la r\u00e9volution iranienne de 1979 ?",r:"Renversement du Shah et instauration d'une R\u00e9publique islamique",o:["Un coup d'état militaire", "Renversement du Shah et instauration d'une République islamique", "La révolution communiste", "L'indépendance de l'Iran"],e:"L'ayatollah Khomeini prend le pouvoir, instaure la République islamique d'Iran."},
+    {m:"hist",q:"Quand les accords de Munich ont-ils \u00e9t\u00e9 sign\u00e9s et qu'imposaient-ils ?",r:"1938 \u2014 cession des Sud\u00e8tes \u00e0 l'Allemagne nazie",o:["1936 — fin de la guerre civile espagnole", "1938 — cession des Sudètes à l'Allemagne nazie", "1940 — armistice franco-allemand", "1937 — traité anti-Komintern"],e:"Munich (30 sept. 1938) = France et UK cèdent les Sudètes à Hitler pour éviter la guerre."},
+    {m:"hist",q:"Quel \u00e9v\u00e9nement marque le d\u00e9but de la Seconde Guerre mondiale ?",r:"L'invasion de la Pologne par l'Allemagne le 1er septembre 1939",o:["L'annexion de l'Autriche", "L'invasion de la Pologne par l'Allemagne le 1er septembre 1939", "La déclaration de guerre de la France", "Le Débarquement de 1944"],e:"Le 1er septembre 1939, l'Allemagne nazie envahit la Pologne."},
+    {m:"sci",q:"Quelle est la relation E = mc\u00b2 ?",r:"\u00c9nergie = masse \u00d7 vitesse de la lumi\u00e8re au carr\u00e9",o:["Énergie = force × déplacement", "Énergie = masse × vitesse de la lumière au carré", "Énergie = charge × tension", "Énergie = puissance × temps"],e:"Formule d'Einstein : l'énergie et la masse sont équivalentes."},
+    {m:"sci",q:"Qu'est-ce que la s\u00e9lection naturelle ?",r:"Les individus les mieux adapt\u00e9s survivent et se reproduisent davantage",o:["La mutation génétique", "Les individus les mieux adaptés survivent et se reproduisent davantage", "La reproduction sexuée", "Le clonage naturel"],e:"Théorie de Darwin (1859)."},
+    {m:"sci",q:"Quel est le principe de conservation de l'\u00e9nergie ?",r:"L'\u00e9nergie totale d'un syst\u00e8me isol\u00e9 reste constante",o:["L'énergie se crée au besoin", "L'énergie totale d'un système isolé reste constante", "L'énergie disparaît en chaleur", "Seule l'énergie cinétique est conservée"],e:"1er principe de la thermodynamique."},
+    {m:"sci",q:"Quelle est la configuration \u00e9lectronique du carbone (Z=6) ?",r:"1s\u00b2 2s\u00b2 2p\u00b2",o:["1s² 2s² 2p⁴", "1s² 2s² 2p²", "1s² 2p⁴", "1s² 2s⁴"],e:"C (Z=6) : 6 électrons → 1s²(2) 2s²(2) 2p²(2)."},
+    {m:"sci",q:"Qu'est-ce que la radioactivit\u00e9 ?",r:"\u00c9mission spontan\u00e9e de rayonnements par des noyaux instables",o:["La réflexion de la lumière", "Émission spontanée de rayonnements par des noyaux instables", "La fission nucléaire", "La fusion nucléaire"],e:"Les noyaux instables (uranium, radium…) émettent des rayonnements α, β, γ."},
+    {m:"sci",q:"Qu'est-ce que l'ADN recombinant ?",r:"ADN issu de la combinaison de g\u00e8nes de diff\u00e9rentes sources",o:["ADN naturel", "ADN issu de la combinaison de gènes de différentes sources", "ADN d'un clone", "ADN mutant"],e:"L'ADN recombinant est à la base de la biotechnologie (insuline, OGM…)."},
+    {m:"sci",q:"Quel est le r\u00f4le des mitochondries ?",r:"Produire l'ATP (\u00e9nergie cellulaire)",o:["Fabriquer les protéines", "Produire l'ATP (énergie cellulaire)", "Stocker l'ADN", "Digérer les déchets"],e:"Les mitochondries = \"usines à énergie\" de la cellule (respiration cellulaire)."},
+    {m:"sci",q:"Qu'est-ce que la pression osmotique ?",r:"Pression li\u00e9e au passage de l'eau \u00e0 travers une membrane semi-perm\u00e9able",o:["Pression atmosphérique", "Pression liée au passage de l'eau à travers une membrane semi-perméable", "Pression d'un gaz", "Pression hydrostatique"],e:"L'osmose = mouvement de l'eau du milieu moins concentré vers le plus concentré."},
+    {m:"sci",q:"Qu'est-ce que la constante de Planck ?",r:"h \u2248 6,63 \u00d7 10\u207b\u00b3\u2074 J\u00b7s",o:["c = 3×10⁸ m/s", "h ≈ 6,63 × 10⁻³⁴ J·s", "G = 6,67×10⁻¹¹", "k = 1,38×10⁻²³"],e:"h est la constante de Planck, fondamentale en physique quantique (E = hf)."},
+    {m:"sci",q:"Quelle est la loi de Mendel sur la s\u00e9gr\u00e9gation ?",r:"Les deux all\u00e8les d'un g\u00e8ne se s\u00e9parent lors de la m\u00e9iose",o:["Les caractères s'additionnent", "Les deux allèles d'un gène se séparent lors de la méiose", "Les gènes ne se mélangent pas", "Les allèles dominants écrasent toujours les récessifs"],e:"1re loi de Mendel : à la méiose, les deux allèles se séparent → chaque gamète en reçoit un."},
+    {m:"geo",q:"Qu'est-ce que le d\u00e9veloppement durable ?",r:"D\u00e9veloppement qui r\u00e9pond aux besoins pr\u00e9sents sans compromettre ceux des g\u00e9n\u00e9rations futures",o:["Croissance économique maximale", "Développement qui répond aux besoins présents sans compromettre ceux des générations futures", "Arrêt de l'industrie", "Développement uniquement agricole"],e:"Définition Brundtland (1987)."},
+    {m:"geo",q:"Qu'est-ce que l'IDH ?",r:"Indicateur mesurant esp\u00e9rance de vie, \u00e9ducation et revenu",o:["Le PIB d'un pays", "Indicateur mesurant espérance de vie, éducation et revenu", "La superficie d'un pays", "La densité de population"],e:"L'IDH (PNUD) = mesure du développement humain."},
+    {m:"geo",q:"Quelle organisation regroupe les pays d'Asie du Sud-Est ?",r:"L'ASEAN",o:["L'Union africaine", "L'ASEAN", "L'OTAN", "La CEDEAO"],e:"L'ASEAN (10 pays) existe depuis 1967."},
+    {m:"geo",q:"Qu'est-ce que l'\u00e9talement urbain ?",r:"Extension des villes sur les zones rurales p\u00e9riph\u00e9riques",o:["La densification des centres-villes", "Extension des villes sur les zones rurales périphériques", "La création de nouvelles villes", "La rénovation urbaine"],e:"L'étalement urbain = consommation de terres agricoles par les banlieues."},
+    {m:"geo",q:"Quels sont les pays membres permanents du Conseil de s\u00e9curit\u00e9 de l'ONU ?",r:"USA, Russie, Chine, France, Royaume-Uni",o:["USA, Allemagne, Japon, France, Chine", "USA, Russie, Chine, France, Royaume-Uni", "USA, Russie, Inde, France, Brésil", "G7"],e:"Les 5 membres permanents ont le droit de veto."},
+    {m:"geo",q:"Qu'est-ce que la m\u00e9tropolisation ?",r:"Concentration des populations et des pouvoirs dans les grandes villes",o:["La création de banlieues", "Concentration des populations et des pouvoirs dans les grandes villes", "La désindustrialisation", "L'exode rural"],e:"La métropolisation = renforcement du rôle des métropoles dans l'économie mondiale."},
+    {m:"geo",q:"Quel pays est le premier producteur mondial de p\u00e9trole ?",r:"Les \u00c9tats-Unis (depuis 2018)",o:["L'Arabie Saoudite", "La Russie", "Les États-Unis (depuis 2018)", "L'Iran"],e:"Les États-Unis sont devenus le 1er producteur mondial grâce au pétrole de schiste."},
+    {m:"geo",q:"Qu'est-ce qu'une ZIP (Zone Industrialo-Portuaire) ?",r:"Un complexe combinant industrie lourde et infrastructure portuaire",o:["Une zone franche commerciale", "Un complexe combinant industrie lourde et infrastructure portuaire", "Un port de croisières", "Une zone touristique côtière"],e:"Ex. Dunkerque, Rotterdam. La ZIP associe sidérurgie, chimie et logistique maritime."},
+    {m:"geo",q:"Quel continent conna\u00eet la croissance d\u00e9mographique la plus rapide ?",r:"L'Afrique",o:["L'Asie", "L'Amérique du Sud", "L'Afrique", "L'Inde"],e:"L'Afrique aura 2,5 milliards d'habitants en 2050 (vs 1,4 aujourd'hui)."},
+    {m:"geo",q:"Qu'est-ce que la fronti\u00e8re Schengen ?",r:"Un espace de libre circulation sans contr\u00f4les aux fronti\u00e8res internes (UE)",o:["La frontière extérieure de l'UE", "Un espace de libre circulation sans contrôles aux frontières internes (UE)", "Une zone douanière", "Un accord militaire"],e:"L'espace Schengen (1985/1995) = 27 pays, libre circulation des personnes."},
+  ],
+  "Terminale": [
+    {m:"maths",q:"Quelle est la valeur de \u222b\u2080\u00b9 x\u00b2 dx ?",r:"1/3",o:["1/2", "1/3", "1/4", "2/3"],e:"[x³/3]₀¹ = 1/3."},
+    {m:"maths",q:"lim(n\u2192+\u221e) (1 + 1/n)\u207f = ?",r:"e \u2248 2,718",o:["1", "2", "e ≈ 2,718", "∞"],e:"Définition du nombre e."},
+    {m:"maths",q:"det([[a,b],[c,d]]) = ?",r:"ad \u2212 bc",o:["ab − cd", "ad − bc", "ac − bd", "abcd"],e:"Déterminant 2×2 : ad − bc."},
+    {m:"maths",q:"Suite g\u00e9om\u00e9trique : u\u2080 = 2, raison 3. Que vaut u\u2084 ?",r:"162",o:["54", "162", "486", "18"],e:"u₄ = 2 × 3⁴ = 2 × 81 = 162."},
+    {m:"maths",q:"(sin(x)\u00b7cos(x))'= ?",r:"cos(2x)",o:["cos(2x)", "−sin(2x)", "2sin(x)cos(x)", "1"],e:"f'(x) = cos²x − sin²x = cos(2x)."},
+    {m:"maths",q:"Combien de solutions r\u00e9elles peut avoir ax\u00b2 + bx + c = 0 si \u0394 < 0 ?",r:"Aucune solution r\u00e9elle",o:["1 solution", "2 solutions", "Aucune solution réelle", "Une infinité de solutions"],e:"Si Δ < 0 : pas de solution réelle (2 solutions complexes conjuguées)."},
+    {m:"maths",q:"Que vaut e^(ln x) ?",r:"x (pour x > 0)",o:["0", "1", "x (pour x > 0)", "1/x"],e:"e^(ln x) = x car e et ln sont des fonctions réciproques."},
+    {m:"maths",q:"En probabilit\u00e9s, P(A \u222a B) = ?",r:"P(A) + P(B) \u2212 P(A \u2229 B)",o:["P(A) × P(B)", "P(A) + P(B)", "P(A) + P(B) − P(A ∩ B)", "P(A) − P(B)"],e:"Formule de la probabilité de la réunion."},
+    {m:"maths",q:"Quel est l'ensemble de d\u00e9finition de f(x) = ln(2x \u2212 1) ?",r:"x > 1/2",o:["x > 0", "x > 1/2", "x > 1", "ℝ"],e:"ln est défini pour x > 0 → 2x − 1 > 0 → x > 1/2."},
+    {m:"maths",q:"\u222be^x dx = ?",r:"e^x + C",o:["xe^x + C", "e^x + C", "e^(x+1) + C", "1/e^x + C"],e:"La primitive de e^x est e^x + C."},
+    {m:"fr",q:"Quel mouvement surr\u00e9aliste a fond\u00e9 Andr\u00e9 Breton ?",r:"Le surr\u00e9alisme (Manifeste 1924)",o:["Le dadaïsme", "Le surréalisme (Manifeste 1924)", "L'existentialisme", "Le nouveau roman"],e:"Breton publie le Manifeste du surréalisme en 1924."},
+    {m:"fr",q:"Qu'est-ce que l'existentialisme chez Sartre ?",r:"L'existence pr\u00e9c\u00e8de l'essence",o:["L'essence précède l'existence", "L'existence précède l'essence", "La liberté est impossible", "Dieu crée l'essence humaine"],e:"Sartre : on naît sans nature prédéfinie, on se construit par ses actes."},
+    {m:"fr",q:"Qu'est-ce que la polyphonie narrative ?",r:"Coexistence de plusieurs voix narratives dans un texte",o:["Un récit unique", "Coexistence de plusieurs voix narratives dans un texte", "Le style indirect libre", "Un monologue intérieur"],e:"Bakhtine : pluralité de voix/points de vue dans le texte."},
+    {m:"fr",q:"Quel auteur a \u00e9crit \"L'\u00c9tranger\" ?",r:"Albert Camus",o:["Sartre", "Albert Camus", "Beckett", "Ionesco"],e:"\"L'Étranger\" (1942) = roman fondateur de l'absurde de Camus."},
+    {m:"fr",q:"Qu'est-ce que le \"nouveau roman\" des ann\u00e9es 1950 ?",r:"Un mouvement qui d\u00e9construit les conventions narratives traditionnelles",o:["Un roman récent", "Un mouvement qui déconstruit les conventions narratives traditionnelles", "Le polar moderne", "La science-fiction française"],e:"Robbe-Grillet, Simon, Sarraute déconstruisent personnage, intrigue, chronologie."},
+    {m:"fr",q:"Qu'est-ce que l'absurde chez Camus ?",r:"Le conflit entre le d\u00e9sir humain de sens et le silence du monde",o:["La sottise humaine", "Le conflit entre le désir humain de sens et le silence du monde", "La bêtise de l'existence", "L'inutilité de l'art"],e:"\"Le mythe de Sisyphe\" (1942) : l'absurde naît de la confrontation homme-monde."},
+    {m:"fr",q:"Quel est le mouvement litt\u00e9raire de Rimbaud ?",r:"Symbolisme",o:["Romantisme", "Parnasse", "Symbolisme", "Surréalisme"],e:"Rimbaud est un précurseur du symbolisme (\"Une saison en enfer\", 1873)."},
+    {m:"fr",q:"Qu'est-ce qu'une \u00e9pop\u00e9e ?",r:"Un long r\u00e9cit en vers c\u00e9l\u00e9brant les exploits d'un h\u00e9ros",o:["Un poème lyrique", "Un long récit en vers célébrant les exploits d'un héros", "Une tragédie", "Un roman de chevalerie"],e:"Ex. \"L'Iliade\" (Homère) = épopée fondatrice de la littérature occidentale."},
+    {m:"fr",q:"Quel auteur a \u00e9crit \"Huis Clos\" ?",r:"Jean-Paul Sartre",o:["Camus", "Beckett", "Jean-Paul Sartre", "Ionesco"],e:"\"Huis Clos\" (1944) = pièce de Sartre : \"L'enfer c'est les autres.\""},
+    {m:"fr",q:"Qu'est-ce que le th\u00e9\u00e2tre de l'absurde ?",r:"Un th\u00e9\u00e2tre qui met en sc\u00e8ne l'absurdit\u00e9 de la condition humaine",o:["Un théâtre comique", "Un théâtre qui met en scène l'absurdité de la condition humaine", "Un théâtre naturaliste", "Un théâtre de boulevard"],e:"Beckett (\"En attendant Godot\"), Ionesco (\"La Cantatrice chauve\") = absurde."},
+    {m:"hist",q:"Qu'est-ce que la d\u00e9colonisation ?",r:"Processus d'ind\u00e9pendance des pays colonis\u00e9s apr\u00e8s 1945",o:["La colonisation de l'Asie", "Processus d'indépendance des pays colonisés après 1945", "La conquête de l'Afrique", "La mondialisation"],e:"Décolonisation massive en Afrique et Asie (1945–1975)."},
+    {m:"hist",q:"Glasnost et perestro\u00efka : c'est quoi ?",r:"Transparence et restructuration de l'URSS (Gorbatchev)",o:["Une politique militaire", "Transparence et restructuration de l'URSS (Gorbatchev)", "Des réformes chinoises", "La doctrine Truman"],e:"Gorbatchev (1985–1991) lance ces réformes qui mènent à la chute de l'URSS."},
+    {m:"hist",q:"Quel trait\u00e9 a fond\u00e9 l'Union europ\u00e9enne en 1992 ?",r:"Le trait\u00e9 de Maastricht",o:["Le traité de Rome", "Le traité de Lisbonne", "Le traité de Maastricht", "Le traité de Versailles"],e:"Maastricht (7 février 1992) fonde l'UE."},
+    {m:"hist",q:"Qu'est-ce que la guerre du Vietnam ?",r:"Conflit (1955\u20131975) entre le Nord communiste et le Sud soutenu par les USA",o:["La guerre de Corée", "Conflit (1955–1975) entre le Nord communiste et le Sud soutenu par les USA", "La guerre d'Algérie", "Le conflit israélo-palestinien"],e:"La guerre du Vietnam = guerre froide par procuration, défaite américaine."},
+    {m:"hist",q:"Qu'est-ce que le Printemps des peuples (1848) ?",r:"S\u00e9rie de r\u00e9volutions lib\u00e9rales en Europe",o:["Les révolutions communistes", "Série de révolutions libérales en Europe", "La révolution industrielle", "Les guerres napoléoniennes"],e:"En 1848, vagues révolutionnaires en France, Allemagne, Italie, Autriche."},
+    {m:"hist",q:"Qu'est-ce que la crise des missiles de Cuba (1962) ?",r:"Confrontation USA-URSS li\u00e9e \u00e0 des missiles sovi\u00e9tiques \u00e0 Cuba",o:["L'invasion de la Baie des Cochons", "Confrontation USA-URSS liée à des missiles soviétiques à Cuba", "La guerre de Corée", "L'opération Tempête du Désert"],e:"13 jours en octobre 1962 : risque de guerre nucléaire. Kennedy vs Khrouchtchev."},
+    {m:"hist",q:"Quel accord a mis fin \u00e0 la guerre de Cor\u00e9e ?",r:"L'armistice de Panmunjeom (1953)",o:["Le traité de Paris", "L'armistice de Panmunjeom (1953)", "Le traité de San Francisco", "La conférence de Genève"],e:"L'armistice (pas un traité de paix) est signé le 27 juillet 1953."},
+    {m:"hist",q:"Qu'est-ce que le plan Beveridge ?",r:"Le mod\u00e8le britannique de l'\u00c9tat-providence (1942)",o:["Le plan Marshall", "Le modèle britannique de l'État-providence (1942)", "La planification soviétique", "Le New Deal américain"],e:"Le rapport Beveridge (1942) fonde l'État-providence en Grande-Bretagne."},
+    {m:"hist",q:"Qu'est-ce que la construction europ\u00e9enne apr\u00e8s 1945 ?",r:"Processus d'int\u00e9gration politique et \u00e9conomique des pays europ\u00e9ens",o:["La colonisation de l'Europe", "Processus d'intégration politique et économique des pays européens", "L'OTAN", "La guerre froide"],e:"CECA (1951) → CEE (1957) → UE (1992) → zone euro (2002)."},
+    {m:"hist",q:"Quel \u00e9v\u00e9nement d\u00e9clenche la crise de 1929 ?",r:"Le krach boursier de Wall Street (24 octobre 1929)",o:["La faillite d'une banque allemande", "Le krach boursier de Wall Street (24 octobre 1929)", "La chute du dollar", "Le décrochage de la livre sterling"],e:"Le \"jeudi noir\" (24 oct. 1929) déclenche la Grande Dépression mondiale."},
+    {m:"sci",q:"Quelle est la relation de De Broglie ?",r:"\u03bb = h/p",o:["E = hf", "λ = h/p", "F = qE", "v = λf"],e:"λ = h/mv : dualité onde-corpuscule."},
+    {m:"sci",q:"Que stipule le principe d'incertitude de Heisenberg ?",r:"On ne peut conna\u00eetre simultan\u00e9ment position et quantit\u00e9 de mouvement avec pr\u00e9cision",o:["L'énergie est conservée", "On ne peut connaître simultanément position et quantité de mouvement avec précision", "Les électrons sont des ondes", "La lumière est une particule"],e:"Δx · Δp ≥ ℏ/2."},
+    {m:"sci",q:"Qu'est-ce qu'une r\u00e9action d'oxydo-r\u00e9duction ?",r:"Transfert d'\u00e9lectrons entre un r\u00e9ducteur et un oxydant",o:["Fusion de deux noyaux", "Transfert d'électrons entre un réducteur et un oxydant", "Rupture d'une liaison ionique", "Dissolution d'un sel"],e:"Redox : le réducteur cède des e⁻ à l'oxydant."},
+    {m:"sci",q:"Qu'est-ce que la relativit\u00e9 restreinte d'Einstein (1905) ?",r:"Les lois physiques sont les m\u00eames dans tout r\u00e9f\u00e9rentiel inertiel ; c est constante",o:["Tout est relatif", "Les lois physiques sont les mêmes dans tout référentiel inertiel ; c est constante", "La gravitation courbe l'espace", "Les planètes orbitent en ellipse"],e:"2 postulats : lois identiques dans tout référentiel galiléen + c constante."},
+    {m:"sci",q:"Qu'est-ce que la fission nucl\u00e9aire ?",r:"Division d'un noyau lourd en noyaux plus l\u00e9gers avec lib\u00e9ration d'\u00e9nergie",o:["Fusion de deux noyaux", "Division d'un noyau lourd en noyaux plus légers avec libération d'énergie", "Émission radioactive", "Réaction chimique exothermique"],e:"La fission (U-235, Pu-239) est le principe des centrales nucléaires."},
+    {m:"sci",q:"Quelle est la formule du 2e principe de la thermodynamique ?",r:"L'entropie d'un syst\u00e8me isol\u00e9 ne peut qu'augmenter",o:["L'énergie est conservée", "L'entropie d'un système isolé ne peut qu'augmenter", "ΔU = W + Q", "H = U + PV"],e:"2e principe : ΔS ≥ 0 pour un système isolé (irréversibilité)."},
+    {m:"sci",q:"Qu'est-ce qu'un laser ?",r:"Source de lumi\u00e8re coh\u00e9rente et amplifi\u00e9e par \u00e9mission stimul\u00e9e",o:["Une lumière très intense", "Source de lumière cohérente et amplifiée par émission stimulée", "Un rayonnement infrarouge", "Un arc électrique"],e:"LASER = Light Amplification by Stimulated Emission of Radiation."},
+    {m:"sci",q:"Qu'est-ce que l'\u00e9pig\u00e9n\u00e9tique ?",r:"Modifications de l'expression des g\u00e8nes sans alt\u00e9ration de la s\u00e9quence ADN",o:["La mutation génétique", "Modifications de l'expression des gènes sans altération de la séquence ADN", "L'hérédité mendélienne", "Le clonage"],e:"L'épigénétique explique comment l'environnement peut modifier l'expression des gènes."},
+    {m:"sci",q:"Quelle est la nature de la lumi\u00e8re selon la physique moderne ?",r:"\u00c0 la fois onde et corpuscule (dualit\u00e9)",o:["Uniquement une onde", "Uniquement une particule", "À la fois onde et corpuscule (dualité)", "Un champ magnétique"],e:"La dualité onde-corpuscule est fondamentale en mécanique quantique (photon)."},
+    {m:"sci",q:"Qu'est-ce que le boson de Higgs ?",r:"Une particule qui conf\u00e8re la masse aux autres particules",o:["Un neutron spécial", "Une particule qui confère la masse aux autres particules", "Un électron de haute énergie", "Un quark"],e:"Découvert en 2012 au CERN, le boson de Higgs complète le modèle standard."},
+    {m:"geo",q:"Qu'est-ce que la transition d\u00e9mographique ?",r:"Passage d'une forte f\u00e9condit\u00e9/mortalit\u00e9 \u00e0 de faibles taux",o:["Augmentation mondiale", "Passage d'une forte fécondité/mortalité à de faibles taux", "L'urbanisation", "La migration"],e:"Modèle en 4 phases : forte natal.+mortal. → baisse mortal. → baisse natal. → faible natal.+mortal."},
+    {m:"geo",q:"Qu'est-ce que la \"Triade\" \u00e9conomique ?",r:"USA, Europe, Japon : les trois p\u00f4les dominants de l'\u00e9conomie mondiale",o:["Les 3 plus grandes villes", "USA, Europe, Japon : les trois pôles dominants de l'économie mondiale", "Les 3 plus grandes puissances militaires", "BRICS"],e:"La Triade (années 1980) : USA + UE + Japon = cœur de l'économie mondiale."},
+    {m:"geo",q:"Qu'est-ce que l'empreinte \u00e9cologique ?",r:"Surface n\u00e9cessaire pour subvenir aux besoins d'une population et absorber ses d\u00e9chets",o:["La pollution atmosphérique", "Surface nécessaire pour subvenir aux besoins d'une population et absorber ses déchets", "Le taux de déforestation", "La quantité de CO₂ émise"],e:"L'empreinte écologique mesure la pression humaine sur les ressources naturelles."},
+    {m:"geo",q:"Qu'est-ce que le changement climatique ?",r:"R\u00e9chauffement global d\u00fb aux \u00e9missions de gaz \u00e0 effet de serre",o:["La variation naturelle du climat", "Réchauffement global dû aux émissions de gaz à effet de serre", "La désertification uniquement", "L'amincissement de l'ozone"],e:"Le GIEC documente le réchauffement climatique d'origine anthropique."},
+    {m:"geo",q:"Qu'est-ce qu'une zone \u00e9conomique exclusive (ZEE) ?",r:"Zone maritime de 200 milles o\u00f9 un \u00c9tat exploite les ressources",o:["Une zone de libre-échange", "Zone maritime de 200 milles où un État exploite les ressources", "Un port franc", "Une zone industrielle côtière"],e:"La ZEE (UNCLOS 1982) donne des droits souverains sur 200 milles nautiques."},
+    {m:"geo",q:"Qu'est-ce que la fragmentation des espaces productifs ?",r:"D\u00e9localisation des \u00e9tapes de production dans diff\u00e9rents pays",o:["La concentration industrielle", "Délocalisation des étapes de production dans différents pays", "La nationalisation des industries", "La création de zones industrielles"],e:"Les firmes multinationales fragmentent leurs chaînes de valeur à l'échelle mondiale."},
+    {m:"geo",q:"Quel pays poss\u00e8de le plus de ressources mini\u00e8res en Afrique ?",r:"La R\u00e9publique d\u00e9mocratique du Congo",o:["Le Nigeria", "L'Afrique du Sud", "La République démocratique du Congo", "La Zambie"],e:"La RDC possède des réserves gigantesques de cobalt, coltan, diamants, or."},
+    {m:"geo",q:"Qu'est-ce que le soft power ?",r:"Influence par la culture, les valeurs et la diplomatie (\u2260 force militaire)",o:["La puissance militaire", "Influence par la culture, les valeurs et la diplomatie (≠ force militaire)", "La puissance économique brute", "L'aide humanitaire"],e:"Concept de Joseph Nye : les USA influencent le monde via Hollywood, l'anglais, la culture."},
+    {m:"geo",q:"Quel est le principal organisme qui r\u00e9gule le commerce mondial ?",r:"L'OMC (Organisation mondiale du commerce)",o:["Le FMI", "La Banque mondiale", "L'OMC (Organisation mondiale du commerce)", "L'ONU"],e:"L'OMC (1995) succède au GATT et régule les échanges commerciaux internationaux."},
+    {m:"geo",q:"Qu'est-ce que la m\u00e9tropolisation ?",r:"Concentration des fonctions d\u00e9cisionnelles et des populations dans les m\u00e9tropoles",o:["La croissance des villes moyennes", "Concentration des fonctions décisionnelles et des populations dans les métropoles", "La suburbanisation", "L'exode rural"],e:"Les métropoles concentrent finance, innovation, culture → métropolisation mondiale."},
+  ],
+};
+const N_QUESTIONS = 50;
+const TIME_PER_Q  = 20;
+const CAT_CLASS = {maths:'cat-maths',fr:'cat-fr',hist:'cat-hist',sci:'cat-sci',geo:'cat-geo'};
+const CAT_LABEL = {maths:'Maths',fr:'Français',hist:'Histoire',sci:'Sciences',geo:'Géographie'};
+
+let currentLevel, questions, qIndex, correct, streak, score;
+let timerInt, timeLeft, answered;
+
+function startGame(level) {
+  currentLevel = level;
+  const pool = [...QUESTIONS[level]].sort(()=>Math.random()-.5);
+  questions = pool.slice(0, N_QUESTIONS);
+  qIndex=0; correct=0; streak=0; score=0; answered=false;
+  document.getElementById('menu').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('game').style.display='flex';
+  document.getElementById('hLevel').textContent=level;
+  showQuestion();
+}
+
+function showQuestion() {
+  answered=false;
+  const q = questions[qIndex];
+  document.getElementById('qNum').textContent=`Question ${qIndex+1} / ${N_QUESTIONS}`;
+  document.getElementById('hQ').textContent=qIndex+1;
+  document.getElementById('streakTxt').textContent = streak>=3?`🔥 Série ×${streak}`:'';
+  document.getElementById('catBadge').innerHTML=`<span class="cat-badge ${CAT_CLASS[q.m]}">${CAT_LABEL[q.m]}</span>`;
+  document.getElementById('qText').textContent=q.q;
+  document.getElementById('feedback').style.display='none';
+  document.getElementById('explication').style.display='none';
+  document.getElementById('next-btn').style.display='none';
+  const opts=[...q.o].sort(()=>Math.random()-.5);
+  const wrap=document.getElementById('answers');
+  wrap.innerHTML='';
+  opts.forEach(opt=>{
+    const btn=document.createElement('button');
+    btn.className='ans-btn'; btn.textContent=opt;
+    btn.addEventListener('click',()=>answer(opt,q));
+    wrap.appendChild(btn);
+  });
+  startTimer();
+}
+
+function startTimer(){
+  clearInterval(timerInt); timeLeft=TIME_PER_Q;
+  updateTimerBar();
+  timerInt=setInterval(()=>{
+    timeLeft--;
+    updateTimerBar();
+    if(timeLeft<=0){clearInterval(timerInt);if(!answered)timeUp();}
+  },1000);
+}
+
+function updateTimerBar(){
+  const pct=timeLeft/TIME_PER_Q*100;
+  const bar=document.getElementById('timer-bar');
+  bar.style.width=pct+'%';
+  bar.style.background=pct>50?'linear-gradient(90deg,#ffcc00,#ff8844)':pct>25?'linear-gradient(90deg,#ff8844,#ff4466)':'linear-gradient(90deg,#ff4466,#ff0000)';
+}
+
+function answer(chosen,q){
+  if(answered)return;
+  answered=true; clearInterval(timerInt);
+  const isOk=chosen===q.r;
+  document.querySelectorAll('.ans-btn').forEach(btn=>{
+    btn.disabled=true;
+    if(btn.textContent===q.r)btn.classList.add(isOk?'correct':'reveal');
+    else if(btn.textContent===chosen&&!isOk)btn.classList.add('wrong');
+  });
+  const fb=document.getElementById('feedback');
+  fb.style.display='block';
+  if(isOk){
+    streak++;
+    const bonus=Math.min(streak,5);
+    const pts=10+bonus*2+timeLeft;
+    score+=pts; correct++;
+    fb.className='ok'; fb.textContent=`✅ CORRECT ! +${pts} pts (×${bonus} streak, +${timeLeft}s)`;
+  } else {
+    streak=0;
+    fb.className='err'; fb.textContent=`❌ Faux ! Réponse : ${q.r}`;
+  }
+  document.getElementById('explication').textContent='💡 '+q.e;
+  document.getElementById('explication').style.display='block';
+  document.getElementById('next-btn').style.display='block';
+  document.getElementById('hOk').textContent=correct;
+  document.getElementById('hStreak').textContent=streak;
+  document.getElementById('hScore').textContent=score;
+}
+
+function timeUp(){
+  answered=true; streak=0;
+  const q=questions[qIndex];
+  document.querySelectorAll('.ans-btn').forEach(btn=>{btn.disabled=true;if(btn.textContent===q.r)btn.classList.add('reveal');});
+  const fb=document.getElementById('feedback');
+  fb.style.display='block'; fb.className='err'; fb.textContent=`⏰ Temps écoulé ! Réponse : ${q.r}`;
+  document.getElementById('explication').textContent='💡 '+q.e;
+  document.getElementById('explication').style.display='block';
+  document.getElementById('next-btn').style.display='block';
+}
+
+function nextQuestion(){
+  qIndex++;
+  if(qIndex>=N_QUESTIONS){endGame();return;}
+  showQuestion();
+}
+
+function endGame(){
+  document.getElementById('hud').style.display='none';
+  document.getElementById('game').style.display='none';
+  const pct=Math.round(correct/N_QUESTIONS*100);
+  const note=(correct/N_QUESTIONS*20).toFixed(1);
+  let grade,color;
+  if(pct>=90){grade='🏆 Excellent !';color='#ffcc00';}
+  else if(pct>=70){grade='✅ Très bien';color='#00ff88';}
+  else if(pct>=50){grade='📚 Bien';color='#448aff';}
+  else if(pct>=30){grade='⚠️ Passable';color='#ff8844';}
+  else{grade='📖 À retravailler';color='#ff4466';}
+  document.getElementById('resTitle').textContent='QUIZ TERMINÉ — '+currentLevel;
+  document.getElementById('resScore').textContent=score+' pts';
+  document.getElementById('resSub').textContent=`${correct}/${N_QUESTIONS} bonnes réponses · Note : ${note}/20`;
+  document.getElementById('resGrade').innerHTML=`<span style="color:${color}">${grade}</span>`;
+  document.getElementById('resMsg').textContent='';
+  document.getElementById('results').style.display='flex';
+}
+
+function saveScore(){
+  const btn=document.getElementById('resSaveBtn');
+  const msg=document.getElementById('resMsg');
+  btn.disabled=true; msg.className=''; msg.textContent='⏳ Envoi...';
+  fetch('save_score',{method:'POST',body:new URLSearchParams({score})})
+    .then(r=>r.text()).then(txt=>{
+      msg.className=txt==='OK'?'ok':'err';
+      msg.textContent=txt==='OK'?'✅ Score enregistré !':'⚠️ '+txt;
+      btn.disabled=false;
+    }).catch(()=>{msg.className='err';msg.textContent='❌ Erreur réseau.';btn.disabled=false;});
+}
+
+function replayGame(){document.getElementById('results').style.display='none';startGame(currentLevel);}
+
+function backToMenu(){
+  clearInterval(timerInt);
+  document.getElementById('results').style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('game').style.display='none';
+  document.getElementById('menu').style.display='flex';
+}
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

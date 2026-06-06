@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu de Fioles</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;min-height:100vh;background:#06060e;font-family:'Syne',sans-serif;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;padding:1rem 1rem 5rem;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#aa66ff0a 1px,transparent 1px),linear-gradient(90deg,#aa66ff0a 1px,transparent 1px);background-size:36px 36px;pointer-events:none;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(.7rem,2.5vw,1.1rem);color:#aa66ff;text-shadow:0 0 20px #aa66ff60;margin:1rem 0 .4rem;text-align:center;}
+.hud{display:flex;gap:1.5rem;font-family:'Press Start 2P',monospace;font-size:.48rem;color:#333;margin-bottom:1.2rem;}
+.hud span{color:#aa66ff;}
+.level-controls{display:flex;gap:.8rem;margin-bottom:1.2rem;flex-wrap:wrap;justify-content:center;}
+.lbtn{font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.6rem 1rem;border:1px solid #2a1a4a;background:#0c0a14;color:#aa66ff;cursor:pointer;border-radius:4px;transition:all .2s;}
+.lbtn:hover{border-color:#aa66ff;background:#1a0e28;}
+.lbtn.active{border-color:#aa66ff;background:#1a0e28;box-shadow:0 0 12px #aa66ff30;}
+.tubes-wrap{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-bottom:1.4rem;max-width:600px;}
+.tube-outer{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;}
+.tube-label{font-family:'Press Start 2P',monospace;font-size:.28rem;color:#222;}
+.tube{width:40px;height:160px;border:2px solid #2a2a4a;border-top:none;border-radius:0 0 20px 20px;display:flex;flex-direction:column-reverse;overflow:hidden;position:relative;background:#0a0a18;transition:transform .2s;}
+.tube.selected{transform:translateY(-14px);border-color:#aa66ff;box-shadow:0 0 16px #aa66ff40;}
+.seg{width:100%;transition:height .25s ease;}
+.msg-win{font-family:'Press Start 2P',monospace;font-size:.6rem;color:#00ff88;text-shadow:0 0 12px #00ff8860;text-align:center;animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+.action-row{display:flex;gap:.8rem;margin-top:.5rem;flex-wrap:wrap;justify-content:center;}
+.abtn{font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.7rem 1.2rem;border:2px solid #1a1a3a;background:none;color:#555;cursor:pointer;border-radius:4px;transition:all .2s;}
+.abtn:hover{border-color:#aa66ff;color:#aa66ff;}
+.modal-bg{display:none;position:fixed;inset:0;background:#000000bb;backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;}
+.modal-bg.active{display:flex;}
+.modal{background:#0d0d10;border:2px solid #aa66ff;box-shadow:0 0 40px #aa66ff30;padding:2.5rem;text-align:center;min-width:320px;}
+.modal h2{font-family:'Press Start 2P',monospace;font-size:.9rem;color:#aa66ff;margin-bottom:.4rem;}
+.modal .sc{font-family:'Press Start 2P',monospace;font-size:.55rem;color:#444;margin-bottom:1.5rem;}
+.modal input{width:100%;background:#111;border:2px solid #2a1a4a;color:#aa66ff;font-family:'Press Start 2P',monospace;font-size:.6rem;padding:.75rem;text-align:center;outline:none;margin-bottom:1rem;}
+.modal input:focus{border-color:#aa66ff;}
+.modal-btns{display:flex;gap:.8rem;}
+.modal-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#444;font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.75rem;cursor:pointer;}
+.modal-btns button.p{border-color:#aa66ff;color:#aa66ff;}
+.modal-btns button.p:hover{background:#aa66ff15;}
+.modal .msg{font-family:'Press Start 2P',monospace;font-size:.38rem;color:#333;margin-top:1rem;}
+.back{position:fixed;bottom:14px;left:14px;font-family:'Press Start 2P',monospace;font-size:.38rem;color:#222;text-decoration:none;border:1px solid #111;padding:.5rem .9rem;border-radius:6px;}
+.back:hover{color:#555;border-color:#333;}
+</style>
+</head>
+<body>
+<h1>🧪 FIOLES</h1>
+<div class="hud">NIVEAU <span id="lvDisp">1</span> &nbsp; COUPS <span id="mvDisp">0</span> &nbsp; SCORE <span id="scDisp">0</span></div>
+<div class="level-controls">
+  <button class="lbtn active" id="btn1" onclick="setDiff(1)">FACILE (3 coul.)</button>
+  <button class="lbtn" id="btn2" onclick="setDiff(2)">MOYEN (5 coul.)</button>
+  <button class="lbtn" id="btn3" onclick="setDiff(3)">DIFFICILE (7 coul.)</button>
+</div>
+<div class="tubes-wrap" id="tubesWrap"></div>
+<div id="winMsg" style="display:none" class="msg-win">✨ RÉSOLU ! ✨</div>
+<div class="action-row">
+  <button class="abtn" onclick="undo()">↩ ANNULER</button>
+  <button class="abtn" onclick="newLevel()">🔀 MÉLANGER</button>
+  <button class="abtn" onclick="nextLevel()">NIVEAU SUIVANT →</button>
+</div>
+
+
+<a class="back" href="/">← MENU</a>
+
+<script>
+const COLORS=['#ff4466','#448aff','#00ff88','#ffcc00','#aa66ff','#ff8844','#00e5ff'];
+const TUBE_CAP=4;
+let tubes=[], selected=null, moves=0, score=0, diff=1, level=1, history=[];
+
+function setDiff(d){
+  diff=d; level=1; score=0;
+  document.querySelectorAll('.lbtn').forEach((b,i)=>{b.classList.toggle('active',i+1===d);});
+  newLevel();
+}
+
+function newLevel(){
+  const numColors=diff===1?3:diff===2?5:7;
+  const totalTubes=numColors+2; // +2 empty
+  // Build filled tubes
+  const pool=[];
+  for(let c=0;c<numColors;c++) for(let i=0;i<TUBE_CAP;i++) pool.push(c);
+  // Shuffle
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  tubes=[];
+  for(let t=0;t<numColors;t++) tubes.push(pool.slice(t*TUBE_CAP,(t+1)*TUBE_CAP).map(c=>COLORS[c]));
+  for(let e=0;e<2;e++) tubes.push([]);
+  selected=null; moves=0; history=[];
+  document.getElementById('winMsg').style.display='none';
+  updateHUD(); render();
+}
+
+function nextLevel(){
+  level++; score+=Math.max(0,500-moves*5); newLevel();
+}
+
+function updateHUD(){
+  document.getElementById('lvDisp').textContent=level;
+  document.getElementById('mvDisp').textContent=moves;
+  document.getElementById('scDisp').textContent=score;
+}
+
+function render(){
+  const wrap=document.getElementById('tubesWrap'); wrap.innerHTML='';
+  tubes.forEach((tube,ti)=>{
+    const outer=document.createElement('div'); outer.className='tube-outer';
+    const tEl=document.createElement('div'); tEl.className='tube';
+    if(ti===selected) tEl.classList.add('selected');
+    // segments
+    tube.forEach(color=>{
+      const seg=document.createElement('div');
+      seg.className='seg';
+      seg.style.height=(160/TUBE_CAP)+'px';
+      seg.style.background=color;
+      seg.style.boxShadow=`inset 0 0 8px ${color}60`;
+      tEl.appendChild(seg);
+    });
+    outer.appendChild(tEl);
+    outer.addEventListener('click',()=>onTubeClick(ti));
+    wrap.appendChild(outer);
+  });
+}
+
+function onTubeClick(ti){
+  if(selected===null){
+    if(tubes[ti].length===0) return;
+    selected=ti; render(); return;
+  }
+  if(selected===ti){selected=null; render(); return;}
+  const from=tubes[selected], to=tubes[ti];
+  if(to.length>=TUBE_CAP){selected=ti; render(); return;}
+  const top=from[from.length-1];
+  if(to.length>0&&to[to.length-1]!==top){selected=ti; render(); return;}
+  // Pour
+  history.push(JSON.parse(JSON.stringify(tubes)));
+  let poured=0;
+  while(from.length>0&&to.length<TUBE_CAP&&from[from.length-1]===top){
+    to.push(from.pop()); poured++;
+  }
+  moves+=poured>0?1:0; score=Math.max(0,score);
+  selected=null; updateHUD(); render(); checkWin();
+}
+
+function undo(){
+  if(history.length===0)return;
+  tubes=history.pop(); selected=null; moves=Math.max(0,moves-1);
+  updateHUD(); render();
+}
+
+function checkWin(){
+  const done=tubes.every(t=>t.length===0||(t.length===TUBE_CAP&&t.every(c=>c===t[0])));
+  if(done){
+    score+=Math.max(0,500-moves*5);
+    updateHUD();
+    document.getElementById('winMsg').style.display='block';
+    setTimeout(() => {
+      AUTH.showModal(score, '#aa66ff', 'jeudefioles', function() {
+        nextLevel();
+      });
+    }, 800);
+  }
+}
+
+function skipSave(){} // compat
+newLevel();
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

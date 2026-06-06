@@ -1,0 +1,328 @@
+7<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>Jeu de Chiffres</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{min-height:100vh;background:#050510;font-family:'Inter',sans-serif;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 30% 30%,#06081a 0%,transparent 60%);z-index:0;pointer-events:none;}
+.content{position:relative;z-index:1;width:100%;max-width:520px;padding:50px 20px 60px;display:flex;flex-direction:column;align-items:center;}
+
+.back{position:fixed;top:12px;left:12px;font-family:'Orbitron',monospace;font-size:.45rem;color:#333;text-decoration:none;border:1px solid #1a1a1a;padding:6px 10px;z-index:30;transition:all .2s;}
+.back:hover{color:#44aaff;border-color:#44aaff;}
+h1{font-family:'Orbitron',monospace;font-weight:900;font-size:clamp(1.2rem,4vw,1.8rem);color:#44aaff;text-shadow:0 0 30px #44aaff60;margin-bottom:2.5rem;letter-spacing:.1em;text-align:center;}
+
+/* MENU */
+#menu{width:100%;display:flex;flex-direction:column;align-items:center;gap:12px;}
+.level-btn{width:100%;padding:18px 24px;font-family:'Orbitron',monospace;font-size:.7rem;border:2px solid #0d1a2a;background:#080d14;color:#44aaff;cursor:pointer;letter-spacing:.08em;transition:all .2s;display:flex;justify-content:space-between;align-items:center;}
+.level-btn:hover{border-color:#44aaff;background:#44aaff12;box-shadow:0 0 20px #44aaff15;}
+.level-btn .range{font-size:.5rem;color:#444;}
+.level-btn.custom-btn{border-color:#0d1a1a;color:#66cccc;}
+.level-btn.custom-btn:hover{border-color:#66cccc;background:#66cccc12;}
+#customFields{display:none;flex-direction:column;gap:10px;width:100%;margin-top:4px;}
+.custom-row{display:flex;align-items:center;gap:12px;}
+.custom-row label{font-family:'Orbitron',monospace;font-size:.5rem;color:#555;width:80px;letter-spacing:.06em;}
+.custom-row input{flex:1;padding:10px;font-family:'Orbitron',monospace;font-size:.8rem;background:#0a0a0a;border:2px solid #0d1a2a;color:#44aaff;text-align:center;outline:none;transition:border-color .2s;}
+.custom-row input:focus{border-color:#44aaff;}
+.launch-btn{margin-top:4px;width:100%;padding:14px;font-family:'Orbitron',monospace;font-size:.7rem;border:2px solid #44aaff;background:#44aaff15;color:#44aaff;cursor:pointer;letter-spacing:.1em;transition:all .2s;}
+.launch-btn:hover{background:#44aaff25;box-shadow:0 0 20px #44aaff20;}
+
+/* GAME */
+#gameArea{display:none;width:100%;flex-direction:column;align-items:center;gap:0;}
+
+.info-band{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;}
+.info-badge{font-family:'Orbitron',monospace;font-size:.5rem;color:#444;padding:6px 12px;border:1px solid #111;background:#080808;}
+.info-badge span{color:#44aaff;}
+
+/* Timer */
+.timer-wrap{width:100%;height:6px;background:#0d0d18;border-radius:3px;margin-bottom:2rem;overflow:hidden;}
+#timerBar{height:100%;background:linear-gradient(90deg,#44aaff,#aa44ff);border-radius:3px;transition:width .25s linear;box-shadow:0 0 8px #44aaff60;}
+
+/* Target display */
+.target-box{width:100%;background:#080d14;border:2px solid #0d1a2a;padding:24px;text-align:center;margin-bottom:1.5rem;}
+.target-label{font-family:'Orbitron',monospace;font-size:.5rem;color:#333;letter-spacing:.15em;margin-bottom:.5rem;}
+.target-range{font-family:'Orbitron',monospace;font-size:1rem;color:#44aaff;text-shadow:0 0 15px #44aaff80;}
+
+/* Hint */
+#hint{font-family:'Orbitron',monospace;font-size:.75rem;min-height:2.5rem;text-align:center;margin-bottom:1rem;padding:12px;letter-spacing:.08em;transition:all .3s;}
+#hint.up{color:#ff6644;text-shadow:0 0 12px #ff664460;}
+#hint.down{color:#44ff88;text-shadow:0 0 12px #44ff8860;}
+#hint.warm{color:#ffaa00;text-shadow:0 0 12px #ffaa0060;}
+#hint.cold{color:#6688cc;text-shadow:0 0 12px #6688cc60;}
+
+/* Input */
+.input-row{display:flex;gap:10px;width:100%;margin-bottom:1.5rem;}
+#guessInput{flex:1;padding:16px;font-family:'Orbitron',monospace;font-size:1.1rem;background:#080d14;border:2px solid #0d1a2a;color:#44aaff;text-align:center;outline:none;transition:border-color .2s;}
+#guessInput:focus{border-color:#44aaff;box-shadow:0 0 15px #44aaff20;}
+#guessInput.shake{animation:shake .3s ease;}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-6px);}75%{transform:translateX(6px)};}
+.guess-btn{padding:16px 24px;font-family:'Orbitron',monospace;font-size:.7rem;border:2px solid #44aaff;background:#44aaff15;color:#44aaff;cursor:pointer;letter-spacing:.1em;transition:all .2s;}
+.guess-btn:hover{background:#44aaff25;box-shadow:0 0 15px #44aaff20;}
+.guess-btn:active{transform:scale(.97);}
+
+/* History */
+#history{width:100%;max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:1rem;}
+.history-item{font-family:'Orbitron',monospace;font-size:.5rem;padding:6px 14px;border-left:3px solid #333;color:#444;display:flex;justify-content:space-between;background:#080808;}
+.history-item.h-up{border-color:#ff6644;color:#ff6644aa;}
+.history-item.h-down{border-color:#44ff88;color:#44ff88aa;}
+.history-item.h-win{border-color:#ffcc00;color:#ffcc00;}
+
+/* Attempts */
+#attemptsDisplay{font-family:'Orbitron',monospace;font-size:.5rem;color:#333;margin-bottom:1.5rem;}
+#attemptsDisplay span{color:#44aaff;}
+
+/* Win/Lose */
+#resultArea{display:none;width:100%;text-align:center;flex-direction:column;align-items:center;gap:0;}
+.result-title{font-family:'Orbitron',monospace;font-size:1.2rem;margin-bottom:.3rem;}
+.result-title.win{color:#ffcc00;text-shadow:0 0 30px #ffcc0060;}
+.result-title.lose{color:#ff4444;text-shadow:0 0 30px #ff444460;}
+.result-sub{font-family:'Orbitron',monospace;font-size:.5rem;color:#555;margin-bottom:2rem;}
+.result-card{width:100%;background:#080d14;border:2px solid #0d1a2a;padding:20px;margin-bottom:1.5rem;}
+.result-card .label{font-size:.45rem;color:#333;font-family:'Orbitron',monospace;letter-spacing:.15em;margin-bottom:.4rem;}
+.result-card .value{font-size:1rem;color:#44aaff;font-family:'Orbitron',monospace;}
+.result-actions{display:flex;gap:10px;width:100%;margin-bottom:1.5rem;}
+.result-actions button{flex:1;padding:14px;font-family:'Orbitron',monospace;font-size:.55rem;border:2px solid #1a1a1a;background:none;color:#555;cursor:pointer;transition:all .2s;}
+.result-actions button.primary{border-color:#44aaff;color:#44aaff;}
+.result-actions button:hover{background:#111;}
+.result-actions button.primary:hover{background:#44aaff15;}
+/* Save inline */
+.save-area{width:100%;background:#080d14;border:2px solid #0d1a2a;padding:20px;}
+.save-area h3{font-family:'Orbitron',monospace;font-size:.6rem;color:#44aaff;margin-bottom:1rem;letter-spacing:.1em;}
+.save-area input{width:100%;background:#050508;border:2px solid #0d1a2a;color:#44aaff;font-family:'Orbitron',monospace;font-size:.65rem;padding:.8rem;text-align:center;outline:none;margin-bottom:10px;transition:border-color .2s;}
+.save-area input:focus{border-color:#44aaff;}
+.save-area-btns{display:flex;gap:.8rem;}
+.save-area-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#555;font-family:'Orbitron',monospace;font-size:.45rem;padding:.7rem;cursor:pointer;transition:all .2s;}
+.save-area-btns button.primary{border-color:#44aaff;color:#44aaff;}
+.save-area-btns button:hover{background:#111;}
+.save-area-btns button.primary:hover{background:#44aaff15;}
+.save-msg-inline{font-size:.4rem;color:#555;margin-top:.8rem;font-family:'Orbitron',monospace;min-height:1.2em;}
+</style>
+</head>
+<body>
+<a class="back" href="/">← ACCUEIL</a>
+<div class="content">
+  <h1>🎯 JEU DE CHIFFRES</h1>
+
+  <!-- MENU -->
+  <div id="menu">
+    <button class="level-btn" onclick="startLevel(1,100,60)">
+      <span>FACILE</span><span class="range">1 – 100 &nbsp;|&nbsp; 60 sec</span>
+    </button>
+    <button class="level-btn" onclick="startLevel(1,500,90)">
+      <span>MOYEN</span><span class="range">1 – 500 &nbsp;|&nbsp; 90 sec</span>
+    </button>
+    <button class="level-btn" onclick="startLevel(1,10000,120)">
+      <span>DIFFICILE</span><span class="range">1 – 10 000 &nbsp;|&nbsp; 120 sec</span>
+    </button>
+    <button class="level-btn" onclick="startLevel(1,1000000,180)">
+      <span>EXTRÊME</span><span class="range">1 – 1 000 000 &nbsp;|&nbsp; 180 sec</span>
+    </button>
+    <button class="level-btn custom-btn" onclick="toggleCustom()">
+      <span>PERSONNALISÉ</span><span class="range">Choisir les bornes</span>
+    </button>
+    <div id="customFields">
+      <div class="custom-row"><label>MINIMUM</label><input type="number" id="customMin" value="1"></div>
+      <div class="custom-row"><label>MAXIMUM</label><input type="number" id="customMax" value="1000"></div>
+      <div class="custom-row"><label>TEMPS (s)</label><input type="number" id="customTime" value="90"></div>
+      <button class="launch-btn" onclick="startCustom()">LANCER ▶</button>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="gameArea">
+    <div class="info-band">
+      <div class="info-badge">ESSAIS : <span id="attemptsBadge">0</span></div>
+      <div class="info-badge">TEMPS : <span id="timeBadge">--</span>s</div>
+    </div>
+    <div class="timer-wrap"><div id="timerBar" style="width:100%"></div></div>
+    <div class="target-box">
+      <div class="target-label">TROUVER UN NOMBRE ENTRE</div>
+      <div class="target-range" id="rangeDisplay">1 – 100</div>
+    </div>
+    <div id="hint">🎯 Entre un nombre pour commencer !</div>
+    <div class="input-row">
+      <input type="number" id="guessInput" placeholder="?" autocomplete="off"/>
+      <button class="guess-btn" onclick="makeGuess()">VALIDER</button>
+    </div>
+    <div id="history"></div>
+    <div id="attemptsDisplay">Essais : <span id="attCount">0</span></div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="resultArea">
+    <div class="result-title" id="resultTitle">BRAVO !</div>
+    <div class="result-sub" id="resultSub">Trouve bien le nombre</div>
+    <div class="result-card">
+      <div class="label">LE NOMBRE ÉTAIT</div>
+      <div class="value" id="resultNumber">—</div>
+    </div>
+    <div class="result-card" id="resultScoreCard">
+      <div class="label">SCORE</div>
+      <div class="value" id="resultScore">—</div>
+    </div>
+    <div class="result-actions">
+      <button class="primary" onclick="replayLevel()">▶ REJOUER</button>
+      <button onclick="backToMenu()">MENU</button>
+    </div>
+    <div class="save-area" id="saveArea">
+      <h3>💾ENREGISTRER LE SCORE</h3>
+      
+      <div class="save-area-btns">
+        <button class="primary" onclick="saveScore()">ENREGISTRER</button>
+        <button onclick="hideSave()">IGNORER</button>
+      </div>
+      <div class="save-msg-inline" id="saveMsg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let secret=0, minVal=1, maxVal=100, totalTime=60;
+let timeLeft=60, timerInterval=null, attempts=0, gameActive=false;
+let lastMin=1,lastMax=100,lastTime=60;
+let finalScore=0;
+
+function toggleCustom(){
+  const f=document.getElementById('customFields');
+  f.style.display=f.style.display==='none'?'flex':'none';
+}
+function startCustom(){
+  const mn=parseInt(document.getElementById('customMin').value)||1;
+  const mx=parseInt(document.getElementById('customMax').value)||1000;
+  const t=parseInt(document.getElementById('customTime').value)||60;
+  if(mn>=mx){alert('Le minimum doit être inférieur au maximum.');return;}
+  startLevel(mn,mx,t);
+}
+
+function startLevel(mn,mx,t){
+  lastMin=mn;lastMax=mx;lastTime=t;
+  minVal=mn;maxVal=mx;totalTime=t;timeLeft=t;attempts=0;
+  secret=Math.floor(Math.random()*(mx-mn+1))+mn;
+  gameActive=true;
+
+  document.getElementById('menu').style.display='none';
+  document.getElementById('gameArea').style.display='flex';
+  document.getElementById('resultArea').style.display='none';
+  document.getElementById('history').innerHTML='';
+  document.getElementById('hint').textContent='🎯 Entre un nombre pour commencer !';
+  document.getElementById('hint').className='';
+  document.getElementById('guessInput').value='';
+  document.getElementById('attCount').textContent='0';
+  document.getElementById('attemptsBadge').textContent='0';
+  document.getElementById('rangeDisplay').textContent=`${mn.toLocaleString('fr')} – ${mx.toLocaleString('fr')}`;
+  updateTimerDisplay();
+
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    if(!gameActive)return;
+    timeLeft--;
+    updateTimerDisplay();
+    if(timeLeft<=0){
+      clearInterval(timerInterval);
+      gameActive=false;
+      endGame(false);
+    }
+  },1000);
+  setTimeout(()=>document.getElementById('guessInput').focus(),50);
+}
+
+function updateTimerDisplay(){
+  document.getElementById('timeBadge').textContent=timeLeft;
+  document.getElementById('timerBar').style.width=(timeLeft/totalTime*100)+'%';
+  const bar=document.getElementById('timerBar');
+  if(timeLeft/totalTime<0.3) bar.style.background='linear-gradient(90deg,#ff4444,#ff8800)';
+  else if(timeLeft/totalTime<0.6) bar.style.background='linear-gradient(90deg,#ffaa00,#ffcc44)';
+  else bar.style.background='linear-gradient(90deg,#44aaff,#aa44ff)';
+}
+
+function makeGuess(){
+  if(!gameActive)return;
+  const input=document.getElementById('guessInput');
+  const val=parseInt(input.value);
+  if(isNaN(val)){input.classList.add('shake');setTimeout(()=>input.classList.remove('shake'),300);return;}
+
+  attempts++;
+  document.getElementById('attCount').textContent=attempts;
+  document.getElementById('attemptsBadge').textContent=attempts;
+  input.value='';
+
+  const hint=document.getElementById('hint');
+  const hist=document.getElementById('history');
+  const item=document.createElement('div');
+
+  if(val===secret){
+    clearInterval(timerInterval);gameActive=false;
+    // Score: base points minus penalty for attempts and time used
+    // Score basé sur la difficulté de la plage, pénalisé par essais et temps
+    const _plage  = maxVal - minVal + 1;
+    const _base   = Math.round(100 + Math.log10(_plage) * 130); // 360 facile → 880 extrême
+    const _effAtt = 1.0 / (1 + (attempts - 1) * 0.06);          // décroît avec les essais
+    const _effT   = 0.5 + 0.5 * (timeLeft / totalTime);          // bonus temps 0.5→1.0
+    finalScore = Math.max(1, Math.round(_base * _effAtt * _effT));
+    hint.textContent='🎉 EXACT ! BRAVO !';hint.className='win';
+    item.className='history-item h-win';item.innerHTML=`<span>${val.toLocaleString('fr')}</span><span>✅ TROUVÉ !</span>`;
+    hist.prepend(item);
+    endGame(true);
+  } else if(val<secret){
+    const diff=secret-val;
+    let msg='', cls='';
+    if(diff<=(maxVal-minVal)*0.05){msg='🔥 TRÈS CHAUD — PLUS GRAND !';cls='warm';}
+    else if(diff<=(maxVal-minVal)*0.15){msg='♨️ CHAUD — PLUS GRAND !';cls='warm';}
+    else{msg='❄️ FROID — PLUS GRAND !';cls='up';}
+    hint.textContent=msg;hint.className=cls;
+    item.className='history-item h-up';item.innerHTML=`<span>${val.toLocaleString('fr')}</span><span>📈 TROP PETIT</span>`;
+    hist.prepend(item);
+  } else {
+    const diff=val-secret;
+    let msg='', cls='';
+    if(diff<=(maxVal-minVal)*0.05){msg='🔥 TRÈS CHAUD — PLUS PETIT !';cls='warm';}
+    else if(diff<=(maxVal-minVal)*0.15){msg='♨️ CHAUD — PLUS PETIT !';cls='warm';}
+    else{msg='❄️ FROID — PLUS PETIT !';cls='down';}
+    hint.textContent=msg;hint.className=cls;
+    item.className='history-item h-down';item.innerHTML=`<span>${val.toLocaleString('fr')}</span><span>📉 TROP GRAND</span>`;
+    hist.prepend(item);
+  }
+  input.focus();
+}
+
+function endGame(won){
+  document.getElementById('gameArea').style.display='none';
+  document.getElementById('resultArea').style.display='flex';
+  const title=document.getElementById('resultTitle');
+  const sub=document.getElementById('resultSub');
+  document.getElementById('resultNumber').textContent=secret.toLocaleString('fr');
+  if(won){
+    title.textContent='🎉 BRAVO !';title.className='result-title win';
+    sub.textContent=`Trouvé en ${attempts} essai${attempts>1?'s':''} — Score : ${finalScore}`;
+    document.getElementById('resultScore').textContent=finalScore;
+    document.getElementById('saveArea').style.display='block';
+  } else {
+    title.textContent='⏰ TEMPS ÉCOULÉ';title.className='result-title lose';
+    sub.textContent=`Le nombre était ${secret.toLocaleString('fr')}`;
+    document.getElementById('saveArea').style.display='none';finalScore=0;
+    document.getElementById('resultScore').textContent='—';
+  }
+}
+
+function saveScore() {
+  AUTH.showModal(finalScore, '#448aff', 'jeudechiffres', function() {
+    skipSave();
+  });
+}
+
+function hideSave(){document.getElementById('saveArea').style.display='none';}
+function replayLevel(){startLevel(lastMin,lastMax,lastTime);}
+function backToMenu(){
+  clearInterval(timerInterval);gameActive=false;
+  document.getElementById('resultArea').style.display='none';
+  document.getElementById('gameArea').style.display='none';
+  document.getElementById('menu').style.display='flex';
+}
+
+document.getElementById('guessInput').addEventListener('keydown',e=>{if(e.code==='Enter')makeGuess();});
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048 — Mini Jeux</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@400;600;700&display=swap');
+:root{--bg:#05050d;--panel:#0a0a16;--border:#13132a;--text:#c8c8e0;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;display:flex;flex-direction:column;align-items:center;padding-bottom:60px;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:48px 48px;opacity:.3;pointer-events:none;}
+#topbar{width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border);position:relative;z-index:1;}
+.topbar-title{font-family:'Press Start 2P',monospace;font-size:.7rem;color:#ff8844;}
+.back-btn{font-family:'Press Start 2P',monospace;font-size:.3rem;color:#333;text-decoration:none;border:1px solid var(--border);padding:.4rem .7rem;border-radius:4px;}
+.back-btn:hover{color:#888;}
+#score-wrap{display:flex;gap:12px;position:relative;z-index:1;margin:14px 0 8px;}
+.score-box{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 16px;text-align:center;}
+.score-box .label{font-family:'Press Start 2P',monospace;font-size:.24rem;color:#2a2a4a;margin-bottom:4px;}
+.score-box .val{font-family:'Press Start 2P',monospace;font-size:.6rem;color:#ff8844;}
+#board-wrap{position:relative;z-index:1;background:#1a1a1a;border-radius:10px;padding:12px;margin:6px 0;}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:340px;}
+.cell{width:72px;height:72px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-size:.7rem;background:#2a2a2a;color:transparent;transition:background .1s;}
+.cell.v2{background:#eee4da;color:#776e65;}
+.cell.v4{background:#ede0c8;color:#776e65;}
+.cell.v8{background:#f2b179;color:#fff;}
+.cell.v16{background:#f59563;color:#fff;}
+.cell.v32{background:#f67c5f;color:#fff;}
+.cell.v64{background:#f65e3b;color:#fff;}
+.cell.v128{background:#edcf72;color:#fff;font-size:.55rem;}
+.cell.v256{background:#edcc61;color:#fff;font-size:.55rem;}
+.cell.v512{background:#edc850;color:#fff;font-size:.55rem;}
+.cell.v1024{background:#edc53f;color:#fff;font-size:.42rem;}
+.cell.v2048{background:#edc22e;color:#fff;font-size:.42rem;box-shadow:0 0 30px #edc22e80;}
+.cell.big{background:#3c3a32;color:#fff;font-size:.36rem;}
+.cell.new{animation:appear .15s ease;}
+@keyframes appear{from{transform:scale(0);}to{transform:scale(1);}}
+.cell.merge{animation:merge .15s ease;}
+@keyframes merge{0%{transform:scale(1);}50%{transform:scale(1.15);}100%{transform:scale(1);}}
+#msg{font-family:'Press Start 2P',monospace;font-size:.4rem;text-align:center;min-height:1.4rem;margin:8px 0;position:relative;z-index:1;}
+.btns{display:flex;gap:10px;position:relative;z-index:1;margin-top:10px;}
+.btn{font-family:'Press Start 2P',monospace;font-size:.36rem;padding:.65rem 1.2rem;border:2px solid;background:none;cursor:pointer;border-radius:6px;transition:.2s;}
+.btn-orange{border-color:#ff884460;color:#ff8844;}.btn-orange:hover{background:#ff884415;}
+.btn-gray{border-color:#33333360;color:#555;}.btn-gray:hover{background:#1a1a1a;color:#888;}
+#hint{font-family:'Press Start 2P',monospace;font-size:.28rem;color:#2a2a4a;text-align:center;margin-top:8px;position:relative;z-index:1;}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <a href="/" class="back-btn">← ACCUEIL</a>
+  <span class="topbar-title">🔢 2048</span>
+  <span></span>
+</div>
+
+<div id="score-wrap">
+  <div class="score-box"><div class="label">SCORE</div><div class="val" id="score">0</div></div>
+  <div class="score-box"><div class="label">MEILLEUR</div><div class="val" id="best">0</div></div>
+</div>
+
+<div id="board-wrap">
+  <div id="board"></div>
+</div>
+
+<div id="msg"></div>
+
+<div class="btns">
+  <button class="btn btn-orange" onclick="newGame()">🔄 NOUVELLE PARTIE</button>
+</div>
+<div id="hint">← ↑ → ↓ ou glisser sur mobile</div>
+
+<script src="/auth-game.js"></script>
+<script>
+const SIZE = 4;
+let grid, score, best = 0, gameOver = false, won = false, scoreSent = false;
+
+function newGame(){
+  grid = Array.from({length:SIZE}, ()=>Array(SIZE).fill(0));
+  score = 0; gameOver = false; won = false; scoreSent = false;
+  addTile(); addTile();
+  render(); setMsg('');
+  document.getElementById('score').textContent = '0';
+}
+
+function addTile(){
+  const empty = [];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(!grid[r][c]) empty.push([r,c]);
+  if(!empty.length) return;
+  const [r,c] = empty[Math.floor(Math.random()*empty.length)];
+  grid[r][c] = Math.random()<0.9 ? 2 : 4;
+  return [r,c];
+}
+
+function render(){
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const v = grid[r][c];
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (v ? (' v'+Math.min(v,2048)+(v>2048?' big':'')) : '');
+    cell.textContent = v || '';
+    board.appendChild(cell);
+  }
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = best;
+}
+
+function setMsg(txt, color){ const m=document.getElementById('msg'); m.textContent=txt; m.style.color=color||'var(--text)'; }
+
+function slide(row){
+  let arr = row.filter(v=>v);
+  let merged = false;
+  for(let i=0;i<arr.length-1;i++){
+    if(arr[i]===arr[i+1] && !merged){
+      arr[i]*=2; score+=arr[i];
+      if(score>best) best=score;
+      if(arr[i]===2048 && !won){ won=true; setMsg('🎉 2048 !','#edc22e'); }
+      arr.splice(i+1,1); merged=true;
+    } else merged=false;
+  }
+  while(arr.length<SIZE) arr.push(0);
+  return arr;
+}
+
+function move(dir){
+  if(gameOver) return;
+  let changed = false;
+  const prev = grid.map(r=>[...r]);
+
+  if(dir==='left')  for(let r=0;r<SIZE;r++){ grid[r]=slide(grid[r]); }
+  if(dir==='right') for(let r=0;r<SIZE;r++){ grid[r]=slide([...grid[r]].reverse()).reverse(); }
+  if(dir==='up')    for(let c=0;c<SIZE;c++){ const col=slide(grid.map(r=>r[c])); col.forEach((v,r)=>grid[r][c]=v); }
+  if(dir==='down')  for(let c=0;c<SIZE;c++){ const col=slide(grid.map(r=>r[c]).reverse()).reverse(); col.forEach((v,r)=>grid[r][c]=v); }
+
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(grid[r][c]!==prev[r][c]){ changed=true; break; }
+  if(changed){ addTile(); render(); checkEnd(); }
+}
+
+function checkEnd(){
+  // Vérifie game over
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(!grid[r][c]) return;
+    if(c<SIZE-1 && grid[r][c]===grid[r][c+1]) return;
+    if(r<SIZE-1 && grid[r][c]===grid[r+1][c]) return;
+  }
+  gameOver = true;
+  setMsg('💀 GAME OVER','#ff4466');
+  if(!scoreSent){ scoreSent=true; setTimeout(()=>AUTH.showModal(score,'#ff8844','jeudedeuxmillequarantehuit',()=>{}), 600); }
+}
+
+// Clavier
+document.addEventListener('keydown', e=>{
+  const map = {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+  if(map[e.key]){ e.preventDefault(); move(map[e.key]); }
+});
+
+// Touch
+let tx=0, ty=0;
+document.getElementById('board-wrap').addEventListener('touchstart', e=>{ tx=e.touches[0].clientX; ty=e.touches[0].clientY; },{passive:true});
+document.getElementById('board-wrap').addEventListener('touchend', e=>{
+  const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)>Math.abs(dy)){ move(dx>0?'right':'left'); }
+  else { move(dy>0?'down':'up'); }
+},{passive:true});
+
+newGame();
+</script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>🚀 ASTÉROÏDES</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:#06060e;font-family:'Press Start 2P',monospace;color:#e0e0e0;}
+canvas{display:block;}
+
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#06060ecc;border-bottom:1px solid #111128;z-index:5;height:44px;}
+.hud-title{font-size:.48rem;color:#00e5ff;text-shadow:0 0 10px #00e5ff60;}
+.hud-info{display:flex;gap:1.4rem;font-size:.4rem;color:#333;}
+.hud-info span{color:#00e5ff;}
+
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;background:#06060e;z-index:10;padding:20px;}
+#menu h1{font-size:clamp(.9rem,4vw,1.4rem);color:#00e5ff;text-shadow:0 0 24px #00e5ff60;margin-bottom:.2rem;}
+#menu .sub{font-size:.34rem;color:#2a2a4a;text-align:center;line-height:2.6;margin-bottom:.4rem;}
+.controls{font-size:.3rem;color:#1a1a3a;text-align:center;line-height:2.4;border:1px solid #111128;padding:.8rem 1.4rem;margin-bottom:.3rem;}
+.controls span{color:#00e5ff;}
+.start-btn{font-size:.52rem;padding:.9rem 2.4rem;border:2px solid #00e5ff;border-radius:8px;background:none;color:#00e5ff;cursor:pointer;transition:all .2s;letter-spacing:.08em;}
+.start-btn:hover{background:#00e5ff15;box-shadow:0 0 20px #00e5ff30;}
+.back-link{font-size:.34rem;padding:.5rem 1rem;border:1px solid #1a1a2a;background:none;color:#333;cursor:pointer;border-radius:4px;transition:all .2s;text-decoration:none;display:inline-block;}
+.back-link:hover{color:#888;border-color:#333;}
+
+#gameover{position:fixed;inset:0;display:none;background:#000000bb;backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;}
+#gameover.show{display:flex;}
+</style>
+</head>
+<body>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-title">🚀 ASTÉROÏDES</div>
+  <div class="hud-info">
+    SCORE <span id="hScore">0</span> &nbsp;|&nbsp;
+    VIES <span id="hLives">3</span> &nbsp;|&nbsp;
+    NIVEAU <span id="hLevel">1</span>
+  </div>
+</div>
+
+<!-- Menu -->
+<div id="menu">
+  <h1>🚀 ASTÉROÏDES</h1>
+  <div class="sub">
+    Détruis tous les astéroïdes.<br>
+    Évite les collisions. Survie le plus longtemps possible.
+  </div>
+  <div class="controls">
+    <span>↑ / W</span> Propulser &nbsp;&nbsp;
+    <span>← →</span> Tourner &nbsp;&nbsp;
+    <span>ESPACE</span> Tirer<br>
+    📱 Tactile : boutons à l'écran
+  </div>
+  <button class="start-btn" onclick="startGame()">▶ JOUER</button>
+  <a class="back-link" href="/">← ACCUEIL</a>
+</div>
+
+<canvas id="c"></canvas>
+
+<!-- Boutons tactiles -->
+<div id="touch-controls" style="display:none;position:fixed;bottom:20px;left:0;right:0;z-index:6;pointer-events:none;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;padding:0 20px;">
+    <div style="display:flex;gap:10px;pointer-events:all;">
+      <button id="btnL" style="width:56px;height:56px;border-radius:50%;background:#00e5ff18;border:2px solid #00e5ff40;color:#00e5ff;font-size:1.2rem;cursor:pointer;">◀</button>
+      <button id="btnR" style="width:56px;height:56px;border-radius:50%;background:#00e5ff18;border:2px solid #00e5ff40;color:#00e5ff;font-size:1.2rem;cursor:pointer;">▶</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:all;">
+      <button id="btnFire" style="width:72px;height:72px;border-radius:50%;background:#ff446618;border:2px solid #ff446640;color:#ff4466;font-family:'Press Start 2P',monospace;font-size:.4rem;cursor:pointer;">TIRER</button>
+      <button id="btnThrust" style="width:56px;height:56px;border-radius:50%;background:#00e5ff18;border:2px solid #00e5ff40;color:#00e5ff;font-size:1.2rem;cursor:pointer;">▲</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+// ── Resize ──────────────────────────────────────────────────
+function resize() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── État ────────────────────────────────────────────────────
+let ship, bullets, asteroids, particles;
+let score, lives, level, gameRunning, gameOver;
+let keys = {};
+let touchState = { left:false, right:false, thrust:false, fire:false };
+let fireCooldown = 0;
+let animId = null;
+
+const SHIP_SIZE   = 16;
+const BULLET_SPEED = 8;
+const BULLET_LIFE  = 55;
+const MAX_BULLETS  = 6;
+const TURN_SPEED   = 0.05;
+const THRUST_ACC   = 0.18;
+const FRICTION     = 0.985;
+
+// ── Astéroïdes ──────────────────────────────────────────────
+function makeAsteroid(x, y, size) {
+  const angle = Math.random() * Math.PI * 2;
+  const speed = (0.8 + Math.random() * 1.2) * (4 - size) * 0.5;
+  const verts = 8 + Math.floor(Math.random() * 5);
+  const offsets = Array.from({length: verts}, () => 0.75 + Math.random() * 0.5);
+  return { x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, size, verts, offsets, rot:0, rotSpeed:(Math.random()-.5)*.04 };
+}
+
+function spawnAsteroids() {
+  const count = 3 + level;
+  asteroids = [];
+  for (let i = 0; i < count; i++) {
+    let x, y;
+    do {
+      x = Math.random() * canvas.width;
+      y = Math.random() * canvas.height;
+    } while (Math.hypot(x - ship.x, y - ship.y) < 150);
+    asteroids.push(makeAsteroid(x, y, 3));
+  }
+}
+
+function spawnParticles(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 1 + Math.random() * 3;
+    particles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: 30 + Math.random()*20, color });
+  }
+}
+
+// ── Démarrage ────────────────────────────────────────────────
+function startGame() {
+  document.getElementById('menu').style.display = 'none';
+  if (window.innerWidth < 700) document.getElementById('touch-controls').style.display = 'block';
+
+  score = 0; lives = 3; level = 1;
+  gameRunning = true; gameOver = false;
+  bullets = []; particles = [];
+
+  ship = {
+    x: canvas.width/2, y: canvas.height/2,
+    vx: 0, vy: 0, angle: -Math.PI/2,
+    invincible: 0, thrustAnim: 0
+  };
+
+  spawnAsteroids();
+  if (animId) cancelAnimationFrame(animId);
+  loop();
+}
+
+// ── Boucle ───────────────────────────────────────────────────
+function loop() {
+  update();
+  draw();
+  if (gameRunning) animId = requestAnimationFrame(loop);
+}
+
+function update() {
+  if (!gameRunning) return;
+
+  // Contrôles
+  const left    = keys['ArrowLeft']  || keys['KeyA'] || touchState.left;
+  const right   = keys['ArrowRight'] || keys['KeyD'] || touchState.right;
+  const thrust  = keys['ArrowUp']    || keys['KeyW'] || touchState.thrust;
+  const firing  = keys['Space'] || touchState.fire;
+
+  if (left)   ship.angle -= TURN_SPEED;
+  if (right)  ship.angle += TURN_SPEED;
+  if (thrust) {
+    ship.vx += Math.cos(ship.angle) * THRUST_ACC;
+    ship.vy += Math.sin(ship.angle) * THRUST_ACC;
+    ship.thrustAnim = (ship.thrustAnim + 1) % 6;
+  }
+
+  // Limiter vitesse
+  const spd = Math.hypot(ship.vx, ship.vy);
+  if (spd > 7) { ship.vx = ship.vx/spd*7; ship.vy = ship.vy/spd*7; }
+
+  ship.vx *= FRICTION; ship.vy *= FRICTION;
+  ship.x = (ship.x + ship.vx + canvas.width)  % canvas.width;
+  ship.y = (ship.y + ship.vy + canvas.height) % canvas.height;
+  if (ship.invincible > 0) ship.invincible--;
+
+  // Tir
+  if (fireCooldown > 0) fireCooldown--;
+  if (firing && fireCooldown === 0 && bullets.length < MAX_BULLETS) {
+    bullets.push({
+      x: ship.x + Math.cos(ship.angle) * SHIP_SIZE,
+      y: ship.y + Math.sin(ship.angle) * SHIP_SIZE,
+      vx: Math.cos(ship.angle) * BULLET_SPEED + ship.vx * 0.5,
+      vy: Math.sin(ship.angle) * BULLET_SPEED + ship.vy * 0.5,
+      life: BULLET_LIFE
+    });
+    fireCooldown = 10;
+  }
+
+  // Mise à jour balles
+  bullets = bullets.filter(b => b.life > 0);
+  bullets.forEach(b => {
+    b.x = (b.x + b.vx + canvas.width)  % canvas.width;
+    b.y = (b.y + b.vy + canvas.height) % canvas.height;
+    b.life--;
+  });
+
+  // Mise à jour astéroïdes
+  asteroids.forEach(a => {
+    a.x = (a.x + a.vx + canvas.width)  % canvas.width;
+    a.y = (a.y + a.vy + canvas.height) % canvas.height;
+    a.rot += a.rotSpeed;
+  });
+
+  // Collision balle ↔ astéroïde
+  const newAst = [];
+  const hitBullets = new Set();
+  for (let ai = 0; ai < asteroids.length; ai++) {
+    const a   = asteroids[ai];
+    const r   = a.size * 14;
+    let hit   = false;
+    for (let bi = 0; bi < bullets.length; bi++) {
+      if (hitBullets.has(bi)) continue;
+      if (Math.hypot(bullets[bi].x - a.x, bullets[bi].y - a.y) < r) {
+        hit = true; hitBullets.add(bi);
+        const pts = a.size === 3 ? 20 : a.size === 2 ? 50 : 100;
+        score += pts * level;
+        spawnParticles(a.x, a.y, '#00e5ff', 8);
+        if (a.size > 1) {
+          newAst.push(makeAsteroid(a.x, a.y, a.size - 1));
+          newAst.push(makeAsteroid(a.x, a.y, a.size - 1));
+        }
+        break;
+      }
+    }
+    if (!hit) newAst.push(a);
+  }
+  bullets = bullets.filter((_, i) => !hitBullets.has(i));
+  asteroids = newAst;
+
+  // Collision vaisseau ↔ astéroïde
+  if (ship.invincible === 0) {
+    for (const a of asteroids) {
+      if (Math.hypot(ship.x - a.x, ship.y - a.y) < a.size * 14 + SHIP_SIZE * 0.7) {
+        lives--;
+        spawnParticles(ship.x, ship.y, '#ff4466', 16);
+        ship.vx = 0; ship.vy = 0;
+        ship.x = canvas.width/2; ship.y = canvas.height/2;
+        ship.invincible = 120;
+        if (lives <= 0) { endGame(); return; }
+        break;
+      }
+    }
+  }
+
+  // Niveau suivant
+  if (asteroids.length === 0) {
+    level++;
+    spawnParticles(canvas.width/2, canvas.height/2, '#ffcc00', 20);
+    spawnAsteroids();
+  }
+
+  // Particules
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life--; p.vx *= 0.97; p.vy *= 0.97; });
+
+  // HUD
+  document.getElementById('hScore').textContent = score;
+  document.getElementById('hLives').textContent = lives;
+  document.getElementById('hLevel').textContent = level;
+}
+
+function draw() {
+  ctx.fillStyle = '#06060e';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Étoiles (statiques)
+  ctx.fillStyle = '#ffffff18';
+  for (let i = 0; i < 80; i++) {
+    const sx = ((i * 137 + 11) * 9301 + 49297) % 233280 / 233280 * canvas.width;
+    const sy = ((i * 251 + 7)  * 9301 + 49297) % 233280 / 233280 * canvas.height;
+    ctx.fillRect(sx, sy, i%3===0?2:1, i%3===0?2:1);
+  }
+
+  // Particules
+  particles.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = p.life / 50;
+    ctx.fillStyle   = p.color;
+    ctx.fillRect(p.x-1.5, p.y-1.5, 3, 3);
+    ctx.restore();
+  });
+
+  // Astéroïdes
+  asteroids.forEach(a => {
+    const r = a.size * 14;
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(a.rot);
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth   = 1.5;
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur  = 6;
+    ctx.beginPath();
+    for (let i = 0; i < a.verts; i++) {
+      const ang = (i / a.verts) * Math.PI * 2;
+      const rad = r * a.offsets[i];
+      i === 0 ? ctx.moveTo(Math.cos(ang)*rad, Math.sin(ang)*rad)
+              : ctx.lineTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Balles
+  bullets.forEach(b => {
+    ctx.save();
+    ctx.fillStyle   = '#ffcc00';
+    ctx.shadowColor = '#ffcc00';
+    ctx.shadowBlur  = 8;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Vaisseau
+  if (ship.invincible === 0 || Math.floor(ship.invincible/6)%2 === 0) {
+    ctx.save();
+    ctx.translate(ship.x, ship.y);
+    ctx.rotate(ship.angle);
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth   = 2;
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur  = 10;
+    ctx.beginPath();
+    ctx.moveTo(SHIP_SIZE, 0);
+    ctx.lineTo(-SHIP_SIZE * 0.7, -SHIP_SIZE * 0.55);
+    ctx.lineTo(-SHIP_SIZE * 0.35, 0);
+    ctx.lineTo(-SHIP_SIZE * 0.7,  SHIP_SIZE * 0.55);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Flamme propulseur
+    const thrusting = keys['ArrowUp'] || keys['KeyW'] || touchState.thrust;
+    if (thrusting && ship.thrustAnim < 3) {
+      ctx.strokeStyle = '#ff8844';
+      ctx.shadowColor = '#ff8844';
+      ctx.lineWidth   = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-SHIP_SIZE*0.35, -SHIP_SIZE*0.2);
+      ctx.lineTo(-SHIP_SIZE*0.7 - 10 - Math.random()*8, 0);
+      ctx.lineTo(-SHIP_SIZE*0.35,  SHIP_SIZE*0.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vies (mini vaisseaux)
+  for (let i = 0; i < lives; i++) {
+    ctx.save();
+    ctx.translate(20 + i * 22, canvas.height - 20);
+    ctx.rotate(-Math.PI/2);
+    ctx.strokeStyle = '#00e5ff88';
+    ctx.lineWidth   = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-6, -5); ctx.lineTo(-3, 0); ctx.lineTo(-6, 5);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// ── Fin de partie ────────────────────────────────────────────
+function endGame() {
+  gameRunning = false;
+  cancelAnimationFrame(animId);
+  draw(); // dernier frame
+  document.getElementById('touch-controls').style.display = 'none';
+  setTimeout(() => {
+    AUTH.showModal(score, '#00e5ff', 'jeudeasteroide', function() {
+      document.getElementById('menu').style.display = 'flex';
+    });
+  }, 400);
+}
+
+// ── Clavier ──────────────────────────────────────────────────
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ── Tactile ──────────────────────────────────────────────────
+function addTouch(id, prop) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('touchstart', e => { e.preventDefault(); touchState[prop] = true; }, {passive:false});
+  btn.addEventListener('touchend',   e => { e.preventDefault(); touchState[prop] = false; }, {passive:false});
+}
+addTouch('btnL', 'left'); addTouch('btnR', 'right');
+addTouch('btnThrust', 'thrust'); addTouch('btnFire', 'fire');
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

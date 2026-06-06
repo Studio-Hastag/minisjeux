@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>🏓 PONG</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:#06060e;font-family:'Press Start 2P',monospace;color:#e0e0e0;}
+canvas{display:block;}
+
+#hud{position:fixed;top:0;left:0;right:0;display:none;align-items:center;justify-content:space-between;padding:10px 16px;background:#06060ecc;border-bottom:1px solid #111128;z-index:5;height:44px;}
+.hud-title{font-size:.48rem;color:#ffcc00;text-shadow:0 0 10px #ffcc0060;}
+.hud-score{font-family:'Press Start 2P',monospace;font-size:.6rem;color:#ffcc00;text-shadow:0 0 8px #ffcc0040;letter-spacing:.3em;}
+.hbtn{font-size:.33rem;padding:.4rem .7rem;border:1px solid #1a1a3a;background:none;color:#444;cursor:pointer;border-radius:4px;transition:all .2s;}
+.hbtn:hover{border-color:#ffcc00;color:#ffcc00;}
+
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;background:#06060e;z-index:10;padding:20px;}
+#menu h1{font-size:clamp(.9rem,4vw,1.4rem);color:#ffcc00;text-shadow:0 0 24px #ffcc0060;margin-bottom:.2rem;}
+#menu .sub{font-size:.34rem;color:#2a2a4a;text-align:center;line-height:2.5;margin-bottom:.4rem;}
+.controls{font-size:.3rem;color:#1a1a3a;text-align:center;line-height:2.4;border:1px solid #111128;padding:.7rem 1.2rem;margin-bottom:.3rem;}
+.controls span{color:#ffcc00;}
+.mbtn{font-size:.46rem;padding:.85rem 1.2rem;border:2px solid #2a2a10;border-radius:8px;background:#0c0c0a;color:#ffcc00;cursor:pointer;width:240px;transition:all .2s;letter-spacing:.05em;display:flex;align-items:center;justify-content:space-between;}
+.mbtn:hover{border-color:#ffcc00;background:#1a1a0a;box-shadow:0 0 20px #ffcc0030;}
+.mbtn .sub-info{font-size:.28rem;color:#333;}
+.mbtn-back{font-size:.34rem;padding:.5rem 1rem;border:1px solid #1a1a2a;background:none;color:#333;cursor:pointer;border-radius:4px;transition:all .2s;text-decoration:none;display:inline-block;margin-top:.3rem;}
+.mbtn-back:hover{color:#888;border-color:#333;}
+
+/* Touch */
+#touch-pad{display:none;position:fixed;left:0;top:44px;bottom:0;width:50%;z-index:6;cursor:pointer;}
+#touch-pad-hint{position:fixed;left:8px;bottom:16px;font-size:.28rem;color:#1a1a2a;z-index:7;}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-title">🏓 PONG</div>
+  <div class="hud-score"><span id="hPlayer">0</span> — <span id="hIA">0</span></div>
+  <button class="hbtn" onclick="backToMenu()">✕</button>
+</div>
+
+<div id="menu">
+  <h1>🏓 PONG</h1>
+  <div class="sub">Toi contre l'IA. Premier à 7 points gagne.<br>La vitesse augmente à chaque échange.</div>
+  <div class="controls">
+    <span>↑ ↓ / W S</span> Déplacer la raquette<br>
+    📱 Tactile : glisse sur la moitié gauche
+  </div>
+  <button class="mbtn" onclick="startGame('easy')">
+    <span>😊 FACILE</span><span class="sub-info">IA lente</span>
+  </button>
+  <button class="mbtn" onclick="startGame('medium')">
+    <span>😤 MOYEN</span><span class="sub-info">IA normale</span>
+  </button>
+  <button class="mbtn" onclick="startGame('hard')">
+    <span>💀 DIFFICILE</span><span class="sub-info">IA rapide</span>
+  </button>
+  <a class="mbtn-back" href="/">← ACCUEIL</a>
+</div>
+
+<canvas id="c"></canvas>
+<div id="touch-pad"></div>
+<div id="touch-pad-hint">Glisse ici pour jouer</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+window.addEventListener('resize',()=>{resize();if(gameRunning)resetBall();});
+resize();
+
+const WIN_SCORE = 7;
+const PAD_H     = 90;
+const PAD_W     = 12;
+const PAD_SPEED = 6;
+const BALL_R    = 8;
+
+let playerY, iaY, ballX, ballY, ballVX, ballVY;
+let playerScore, iaScore, score;
+let gameRunning=false, diff, animId=null;
+let keys={};
+let touchY=null, lastTouchY=null;
+let rally=0; // échanges consécutifs pour accélérer
+
+// Vitesse IA selon difficulté
+const IA_SPEED = {easy:1.6, medium:3.2, hard:5.0};
+const INIT_BALL_SPD = 4;
+
+function startGame(d) {
+  diff=d;
+  playerScore=0; iaScore=0; score=0; rally=0;
+  document.getElementById('menu').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  if ('ontouchstart' in window) {
+    document.getElementById('touch-pad').style.display='block';
+    document.getElementById('touch-pad-hint').style.display='block';
+  }
+  gameRunning=true;
+  resetPositions(); resetBall();
+  if(animId) cancelAnimationFrame(animId);
+  loop();
+}
+
+function resetPositions(){
+  playerY = canvas.height/2 - PAD_H/2;
+  iaY     = canvas.height/2 - PAD_H/2;
+}
+
+function resetBall(){
+  ballX = canvas.width/2; ballY = canvas.height/2;
+  const a = (Math.random()*.6-.3) + (Math.random()>.5?0:Math.PI);
+  ballVX = Math.cos(a)*INIT_BALL_SPD;
+  ballVY = Math.sin(a)*INIT_BALL_SPD;
+  rally=0;
+}
+
+function loop(){update();draw();if(gameRunning)animId=requestAnimationFrame(loop);}
+
+function update(){
+  if(!gameRunning)return;
+
+  // Joueur (clavier)
+  if(keys['ArrowUp']||keys['KeyW'])   playerY-=PAD_SPEED;
+  if(keys['ArrowDown']||keys['KeyS']) playerY+=PAD_SPEED;
+  // Joueur (tactile)
+  if(touchY!==null) {
+    const target=touchY-PAD_H/2;
+    const dy=target-playerY;
+    playerY+=Math.sign(dy)*Math.min(Math.abs(dy),PAD_SPEED+2);
+  }
+  playerY=Math.max(0,Math.min(canvas.height-PAD_H,playerY));
+
+  // IA
+  const iaCenter=iaY+PAD_H/2;
+  const iaSpd=IA_SPEED[diff];
+  const iaReactThreshold = diff==='easy'?0.55:diff==='medium'?0.45:0.3;
+  if(ballX>canvas.width*iaReactThreshold) { // IA réagit seulement quand la balle est dans son camp
+    // Imprécision IA : en easy elle vise à côté
+    const iaTarget = ballY + (diff==='easy'?(Math.sin(Date.now()*0.003)*30):diff==='medium'?(Math.sin(Date.now()*0.002)*12):0);
+    if(iaCenter<iaTarget-8) iaY+=iaSpd;
+    else if(iaCenter>iaTarget+8) iaY-=iaSpd;
+  }
+  iaY=Math.max(0,Math.min(canvas.height-PAD_H,iaY));
+
+  // Balle
+  ballX+=ballVX; ballY+=ballVY;
+
+  // Rebond haut/bas
+  if(ballY-BALL_R<0){ballY=BALL_R;ballVY=Math.abs(ballVY);}
+  if(ballY+BALL_R>canvas.height){ballY=canvas.height-BALL_R;ballVY=-Math.abs(ballVY);}
+
+  // Collision raquette joueur (gauche)
+  const px=PAD_W+16;
+  if(ballX-BALL_R<px+PAD_W&&ballVX<0&&ballY>playerY&&ballY<playerY+PAD_H){
+    ballVX=Math.abs(ballVX);
+    // Angle selon position sur la raquette
+    const rel=(ballY-(playerY+PAD_H/2))/(PAD_H/2);
+    ballVY=rel*6;
+    rally++;
+    // Accélérer légèrement
+    const spd=Math.min(INIT_BALL_SPD+rally*0.2,11);
+    const len=Math.hypot(ballVX,ballVY);
+    ballVX=ballVX/len*spd; ballVY=ballVY/len*spd;
+  }
+
+  // Collision raquette IA (droite)
+  const ix=canvas.width-PAD_W-16;
+  if(ballX+BALL_R>ix&&ballVX>0&&ballY>iaY&&ballY<iaY+PAD_H){
+    ballVX=-Math.abs(ballVX);
+    const rel=(ballY-(iaY+PAD_H/2))/(PAD_H/2);
+    ballVY=rel*6;
+    rally++;
+    const spd=Math.min(INIT_BALL_SPD+rally*0.2,11);
+    const len=Math.hypot(ballVX,ballVY);
+    ballVX=ballVX/len*spd; ballVY=ballVY/len*spd;
+  }
+
+  // Point
+  if(ballX<0){iaScore++;checkWin();resetBall();}
+  if(ballX>canvas.width){playerScore++;score+=diff==='easy'?15:diff==='medium'?30:55;checkWin();resetBall();}
+
+  // HUD
+  document.getElementById('hPlayer').textContent=playerScore;
+  document.getElementById('hIA').textContent=iaScore;
+}
+
+function checkWin(){
+  if(playerScore>=WIN_SCORE){endGame(true);}
+  else if(iaScore>=WIN_SCORE){endGame(false);}
+}
+
+function endGame(won){
+  gameRunning=false; cancelAnimationFrame(animId);
+  document.getElementById('touch-pad').style.display='none';
+  document.getElementById('touch-pad-hint').style.display='none';
+  const finalScore=won?score+(diff==='easy'?150:diff==='medium'?300:600):Math.max(score,1);
+  setTimeout(()=>{
+    AUTH.showModal(finalScore,'#ffcc00','jeudepong',function(){
+      document.getElementById('hud').style.display='none';
+      document.getElementById('menu').style.display='flex';
+    });
+  },300);
+}
+
+function backToMenu(){
+  gameRunning=false; cancelAnimationFrame(animId);
+  document.getElementById('touch-pad').style.display='none';
+  document.getElementById('touch-pad-hint').style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('menu').style.display='flex';
+}
+
+// ── Rendu ────────────────────────────────────────────────────
+function draw(){
+  ctx.fillStyle='#06060e'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  if(!gameRunning&&document.getElementById('menu').style.display!=='none')return;
+
+  // Ligne centrale
+  ctx.setLineDash([10,14]);
+  ctx.strokeStyle='#1a1a2a'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(canvas.width/2,0); ctx.lineTo(canvas.width/2,canvas.height); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const px=PAD_W+16, ix=canvas.width-PAD_W-16;
+
+  // Raquettes
+  ctx.fillStyle='#ffcc00'; ctx.shadowColor='#ffcc00'; ctx.shadowBlur=12;
+  ctx.fillRect(px,playerY,PAD_W,PAD_H);
+  ctx.fillStyle='#ff4466'; ctx.shadowColor='#ff4466';
+  ctx.fillRect(ix,iaY,PAD_W,PAD_H);
+  ctx.shadowBlur=0;
+
+  // Balle
+  ctx.fillStyle='#ffffff'; ctx.shadowColor='#ffffff'; ctx.shadowBlur=16;
+  ctx.beginPath(); ctx.arc(ballX,ballY,BALL_R,0,Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+
+  // Scores
+  ctx.font='.6rem Press Start 2P'; // fallback
+  ctx.fillStyle='#ffcc0044'; ctx.textAlign='center';
+  ctx.font='bold 48px "Press Start 2P",monospace';
+  ctx.fillText(playerScore,canvas.width/2-80,80);
+  ctx.fillStyle='#ff446644';
+  ctx.fillText(iaScore,canvas.width/2+80,80);
+
+  // Labels
+  ctx.font='10px "Press Start 2P",monospace';
+  ctx.fillStyle='#1a1a2a'; ctx.textAlign='left';
+  ctx.fillText('TOI',px,canvas.height-12);
+  ctx.textAlign='right';
+  ctx.fillText('IA',canvas.width-px,canvas.height-12);
+}
+
+// ── Contrôles ────────────────────────────────────────────────
+window.addEventListener('keydown',e=>{keys[e.code]=true;e.preventDefault&&(e.code==='Space'||e.code.startsWith('Arrow'))&&e.preventDefault();});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+
+const tp=document.getElementById('touch-pad');
+tp.addEventListener('touchstart',e=>{touchY=e.touches[0].clientY;},{passive:true});
+tp.addEventListener('touchmove',e=>{touchY=e.touches[0].clientY;},{passive:true});
+tp.addEventListener('touchend',()=>{touchY=null;},{passive:true});
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

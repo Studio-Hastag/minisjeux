@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>💣 DÉMINEUR</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;min-height:100%;background:#06060e;font-family:'Press Start 2P',monospace;color:#e0e0e0;overflow-x:hidden;}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#06060e;border-bottom:1px solid #111128;z-index:5;height:44px;display:none;}
+.hud-title{font-size:.5rem;color:#ff4466;text-shadow:0 0 10px #ff446660;}
+.hud-info{display:flex;gap:1.2rem;font-size:.4rem;color:#333;}
+.hud-info span{color:#ff4466;}
+.hbtn{font-size:.35rem;padding:.4rem .7rem;border:1px solid #1a1a3a;background:none;color:#444;cursor:pointer;border-radius:4px;transition:all .2s;}
+.hbtn:hover{border-color:#ff4466;color:#ff4466;}
+.hud-btns{display:flex;gap:.6rem;}
+
+/* Menu */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:#06060e;z-index:10;padding:20px;}
+#menu h1{font-size:clamp(.9rem,4vw,1.4rem);color:#ff4466;text-shadow:0 0 24px #ff446660;margin-bottom:.3rem;}
+#menu .sub{font-size:.34rem;color:#2a2a4a;text-align:center;line-height:2.5;margin-bottom:.5rem;}
+.mbtn{font-size:.5rem;padding:.9rem 1.4rem;border:2px solid #2a1a1a;border-radius:8px;background:#0c0a10;color:#ff4466;cursor:pointer;width:260px;transition:all .2s;letter-spacing:.05em;display:flex;align-items:center;justify-content:space-between;}
+.mbtn:hover{border-color:#ff4466;background:#1a0e14;box-shadow:0 0 20px #ff446630;}
+.mbtn .diff-info{font-size:.28rem;color:#333;text-align:right;line-height:1.8;}
+.mbtn-back{font-size:.36rem;padding:.6rem 1.2rem;border:1px solid #1a1a2a;background:none;color:#333;cursor:pointer;border-radius:4px;transition:all .2s;text-decoration:none;display:inline-block;margin-top:.3rem;}
+.mbtn-back:hover{color:#888;border-color:#333;}
+
+/* Jeu */
+#game{display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:60px;padding-bottom:40px;min-height:100vh;}
+#grid-wrap{overflow:auto;padding:16px;}
+#grid{display:inline-grid;gap:3px;user-select:none;}
+
+.cell{width:36px;height:36px;border-radius:5px;border:none;cursor:pointer;font-family:'Press Start 2P',monospace;font-size:.5rem;font-weight:bold;display:flex;align-items:center;justify-content:center;transition:background .1s,transform .1s;background:#111128;border:2px solid #1a1a3a;-webkit-tap-highlight-color:transparent;}
+.cell:hover:not(.revealed):not(.flagged){background:#1a1a3a;transform:scale(1.05);}
+.cell.revealed{background:#060610;border-color:#0d0d1e;cursor:default;}
+.cell.flagged{background:#1a0a0a;border-color:#ff4466;color:#ff4466;}
+.cell.mine-hit{background:#ff446630;border-color:#ff4466;}
+.cell.mine-shown{background:#1a0a0a;border-color:#333;}
+.n1{color:#448aff;}.n2{color:#00ff88;}.n3{color:#ff4466;}
+.n4{color:#aa66ff;}.n5{color:#ff8844;}.n6{color:#00e5ff;}
+.n7{color:#ffcc00;}.n8{color:#ff44cc;}
+
+#stats-bar{display:flex;gap:2rem;font-size:.36rem;color:#1a1a3a;margin-bottom:14px;justify-content:center;}
+#stats-bar span{color:#ff4466;}
+
+@media(max-width:480px){.cell{width:30px;height:30px;font-size:.42rem;}#grid{gap:2px;}}
+@media(max-width:360px){.cell{width:26px;height:26px;font-size:.36rem;}}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-title">💣 DÉMINEUR</div>
+  <div class="hud-info">
+    💣 <span id="hMines">0</span> &nbsp;|&nbsp;
+    ⌚ <span id="hTime">0</span>s
+  </div>
+  <div class="hud-btns">
+    <button class="hbtn" onclick="restartGame()">🔄</button>
+    <button class="hbtn" onclick="backToMenu()">✕</button>
+  </div>
+</div>
+
+<div id="menu">
+  <h1>💣 DÉMINEUR</h1>
+  <div class="sub">
+    Révèle toutes les cases sans toucher une mine.<br>
+    Maintien appuyé ou clic droit pour poser un drapeau 🚩
+  </div>
+  <button class="mbtn" onclick="startGame(8,8,8)">
+    <span>😊 FACILE</span>
+    <span class="diff-info">8×8<br>8 mines</span>
+  </button>
+  <button class="mbtn" onclick="startGame(16,16,40)">
+    <span>😤 MOYEN</span>
+    <span class="diff-info">16×16<br>40 mines</span>
+  </button>
+  <button class="mbtn" onclick="startGame(16,30,99)">
+    <span>💀 DIFFICILE</span>
+    <span class="diff-info">16×30<br>99 mines</span>
+  </button>
+  <a class="mbtn-back" href="/">← ACCUEIL</a>
+</div>
+
+<div id="game">
+  <div id="stats-bar">
+    💣 <span id="sMines">0</span> restantes &nbsp;&nbsp; ⏱ <span id="sTime">0</span>s
+  </div>
+  <div id="grid-wrap"><div id="grid"></div></div>
+</div>
+
+<script>
+let ROWS, COLS, MINES;
+let board=[], revealed=[], flagged=[], minePos=new Set();
+let gameState='idle', firstClick=true;
+let timerInterval=null, elapsed=0, flagCount=0, score=0;
+
+function startGame(r,c,m){
+  ROWS=r; COLS=c; MINES=m;
+  document.getElementById('menu').style.display='none';
+  document.getElementById('game').style.display='flex';
+  document.getElementById('hud').style.display='flex';
+  initBoard();
+}
+
+function initBoard(){
+  board=Array.from({length:ROWS},()=>Array(COLS).fill(0));
+  revealed=Array.from({length:ROWS},()=>Array(COLS).fill(false));
+  flagged=Array.from({length:ROWS},()=>Array(COLS).fill(false));
+  minePos=new Set(); firstClick=true; gameState='idle';
+  elapsed=0; score=0; flagCount=0;
+  clearInterval(timerInterval);
+  updateStats(); renderGrid();
+}
+
+function placeMines(sr,sc){
+  const safe=new Set();
+  for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){
+    const nr=sr+dr,nc=sc+dc;
+    if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS) safe.add(nr*COLS+nc);
+  }
+  while(minePos.size<MINES){
+    const idx=Math.floor(Math.random()*ROWS*COLS);
+    if(!safe.has(idx)) minePos.add(idx);
+  }
+  minePos.forEach(idx=>{board[Math.floor(idx/COLS)][idx%COLS]=-1;});
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    if(board[r][c]===-1) continue;
+    board[r][c]=countAdj(r,c);
+  }
+}
+
+function countAdj(r,c){
+  let n=0;
+  for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){
+    const nr=r+dr,nc=c+dc;
+    if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&board[nr][nc]===-1) n++;
+  }
+  return n;
+}
+
+function renderGrid(){
+  const grid=document.getElementById('grid');
+  grid.style.gridTemplateColumns=`repeat(${COLS},1fr)`;
+  grid.innerHTML='';
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    if(revealed[r][c]){
+      cell.classList.add('revealed');
+      if(board[r][c]===-1){cell.classList.add('mine-hit');cell.textContent='💣';}
+      else if(board[r][c]>0){cell.textContent=board[r][c];cell.classList.add('n'+board[r][c]);}
+    } else if(flagged[r][c]){cell.classList.add('flagged');cell.textContent='🚩';}
+    cell.addEventListener('click',()=>handleClick(r,c));
+    cell.addEventListener('contextmenu',e=>{e.preventDefault();handleFlag(r,c);});
+    let pt;
+    cell.addEventListener('touchstart',()=>{pt=setTimeout(()=>handleFlag(r,c),400);},{passive:true});
+    cell.addEventListener('touchend',()=>clearTimeout(pt));
+    cell.addEventListener('touchmove',()=>clearTimeout(pt));
+    grid.appendChild(cell);
+  }
+}
+
+function updateCell(r,c){
+  const cell=document.getElementById('grid').children[r*COLS+c];
+  if(!cell) return;
+  cell.className='cell'; cell.textContent='';
+  if(revealed[r][c]){
+    cell.classList.add('revealed');
+    if(board[r][c]===-1){cell.classList.add('mine-hit');cell.textContent='💣';}
+    else if(board[r][c]>0){cell.textContent=board[r][c];cell.classList.add('n'+board[r][c]);}
+  } else if(flagged[r][c]){cell.classList.add('flagged');cell.textContent='🚩';}
+}
+
+function handleClick(r,c){
+  if(gameState==='won'||gameState==='lost') return;
+  if(flagged[r][c]||revealed[r][c]) return;
+  if(firstClick){
+    firstClick=false; gameState='playing';
+    placeMines(r,c);
+    timerInterval=setInterval(()=>{
+      elapsed++;
+      document.getElementById('hTime').textContent=elapsed;
+      document.getElementById('sTime').textContent=elapsed;
+    },1000);
+  }
+  if(board[r][c]===-1){boom(r,c);return;}
+  flood(r,c); checkWin(); updateStats();
+}
+
+function handleFlag(r,c){
+  if(gameState==='won'||gameState==='lost') return;
+  if(revealed[r][c]) return;
+  flagged[r][c]=!flagged[r][c];
+  flagCount+=flagged[r][c]?1:-1;
+  updateCell(r,c); updateStats();
+}
+
+function flood(r,c){
+  if(r<0||r>=ROWS||c<0||c>=COLS||revealed[r][c]||flagged[r][c]) return;
+  revealed[r][c]=true; updateCell(r,c);
+  if(board[r][c]===0) for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++) flood(r+dr,c+dc);
+}
+
+function boom(r,c){
+  gameState='lost'; clearInterval(timerInterval);
+  revealed[r][c]=true; updateCell(r,c);
+  setTimeout(()=>{
+    minePos.forEach(idx=>{
+      const mr=Math.floor(idx/COLS),mc=idx%COLS;
+      if(!revealed[mr][mc]){
+        const cell=document.getElementById('grid').children[idx];
+        if(cell){cell.classList.add('mine-shown');cell.textContent='💣';}
+      }
+    });
+    const safe=ROWS*COLS-MINES;
+    const rev=countRevealed();
+    score=Math.max(1,Math.round(rev/safe*MINES*50));
+    setTimeout(()=>{
+      AUTH.showModal(score,'#ff4466','jeudedemineur',function(){restartGame();});
+    },400);
+  },300);
+}
+
+function checkWin(){
+  if(countRevealed()===ROWS*COLS-MINES){
+    gameState='won'; clearInterval(timerInterval);
+    const base=MINES*100;
+    const timeBonus=Math.max(0,300-elapsed)*Math.ceil(MINES/10);
+    score=base+timeBonus;
+    setTimeout(()=>{
+      AUTH.showModal(score,'#ff4466','jeudedemineur',function(){restartGame();});
+    },200);
+  }
+}
+
+function countRevealed(){
+  let n=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(revealed[r][c]&&board[r][c]!==-1) n++;
+  return n;
+}
+
+function updateStats(){
+  const rem=MINES-flagCount;
+  document.getElementById('hMines').textContent=rem;
+  document.getElementById('sMines').textContent=rem;
+}
+
+function restartGame(){initBoard();}
+
+function backToMenu(){
+  clearInterval(timerInterval);
+  document.getElementById('game').style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('menu').style.display='flex';
+}
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

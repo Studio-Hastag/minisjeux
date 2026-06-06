@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>Combat</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b1020;font-family:'Orbitron',monospace;color:white;}
+canvas{display:none;position:fixed;inset:0;cursor:crosshair;}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:#0b1020;z-index:10;}
+#menu h1{font-size:clamp(1.5rem,5vw,2.5rem);color:#ff4444;text-shadow:0 0 30px #ff444460;margin-bottom:1rem;letter-spacing:.1em;}
+.menu-btn{padding:14px 36px;font-family:'Orbitron',monospace;font-size:.75rem;border:2px solid #2a1010;background:#140a0a;color:#ff4444;cursor:pointer;letter-spacing:.1em;transition:all .2s;min-width:220px;}
+.menu-btn:hover{border-color:#ff4444;background:#ff444415;box-shadow:0 0 20px #ff444420;}
+.menu-btn.secondary{border-color:#1a1a1a;color:#444;font-size:.6rem;}
+.menu-btn.secondary:hover{border-color:#333;color:#666;}
+#customBox{display:none;flex-direction:column;align-items:center;gap:8px;}
+#customBox label{font-size:.55rem;color:#555;letter-spacing:.1em;}
+#customBox input{padding:10px;font-family:'Orbitron',monospace;font-size:.8rem;background:#0a0a0a;border:2px solid #2a1010;color:#ff4444;text-align:center;width:160px;outline:none;}
+#customBox input:focus{border-color:#ff4444;}
+.back{position:fixed;top:12px;left:12px;font-family:'Orbitron',monospace;font-size:.45rem;color:#333;text-decoration:none;border:1px solid #1a1a1a;padding:6px 10px;z-index:30;transition:all .2s;}
+.back:hover{color:#ff4444;border-color:#ff4444;}
+#hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:none;gap:30px;font-size:.55rem;z-index:20;pointer-events:none;align-items:center;}
+#hp-bar-bg{width:160px;height:8px;background:#1a0000;border-radius:4px;overflow:hidden;}
+#hp-bar{height:100%;background:linear-gradient(90deg,#ff4444,#ff8800);border-radius:4px;transition:width .2s;}
+#killCount{color:#ff6666;}
+/* Modal */
+.modal-bg{display:none;position:fixed;inset:0;background:#000000cc;backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;}
+.modal-bg.active{display:flex;}
+.modal{background:#140a0a;border:2px solid #ff4444;box-shadow:0 0 40px #ff444430;padding:2.5rem 3rem;text-align:center;min-width:320px;}
+.modal h2{font-size:.9rem;color:#ff4444;text-shadow:0 0 15px #ff444480;margin-bottom:.4rem;}
+.modal .modal-score{font-size:.6rem;color:#555;margin-bottom:1.5rem;}
+.modal input{width:100%;background:#050508;border:2px solid #2a1010;color:#ff4444;font-family:'Orbitron',monospace;font-size:.65rem;padding:.8rem;text-align:center;outline:none;margin-bottom:1rem;transition:border-color .2s;}
+.modal input:focus{border-color:#ff4444;}
+.modal-btns{display:flex;gap:.8rem;}
+.modal-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#555;font-family:'Orbitron',monospace;font-size:.45rem;padding:.7rem;cursor:pointer;transition:all .2s;}
+.modal-btns button.primary{border-color:#ff4444;color:#ff4444;}
+.modal-btns button:hover{background:#111;}
+.modal-btns button.primary:hover{background:#ff444415;}
+.save-msg{font-size:.4rem;color:#555;margin-top:.8rem;min-height:1.2em;}
+</style>
+</head>
+<body>
+<a class="back" href="/">← ACCUEIL</a>
+<audio id="bgMusic" src="https://minisjeux.hastag.fr/music/jeudecombat.mp3" loop></audio>
+
+<div id="menu">
+  <h1>⚔️ COMBAT</h1>
+  <button class="menu-btn" onclick="startGame(0.7)">FACILE</button>
+  <button class="menu-btn" onclick="startGame(1.5)">MOYEN</button>
+  <button class="menu-btn" onclick="startGame(2.5)">DIFFICILE</button>
+  <button class="menu-btn secondary" onclick="showCustom()">PERSONNALISÉ</button>
+  <div id="customBox">
+    <label>TAUX DE SPAWN (0.1 – 5)</label>
+    <input type="number" id="rate" step="0.1" value="1" min="0.1" max="5">
+    <button class="menu-btn" onclick="startCustom()">LANCER</button>
+  </div>
+</div>
+
+<div id="hud">
+  ❤️ <div id="hp-bar-bg"><div id="hp-bar" style="width:100%"></div></div>
+  <span>⚔️ <span id="killCount">0</span> kills</span>
+</div>
+<canvas id="game"></canvas>
+
+
+
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const keys={};
+window.addEventListener('keydown',e=>{keys[e.code]=true;});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+
+let player,enemies,bullets,spawnRate=1,spawnAcc=0,lastTime=0,playing=false,kills=0;
+
+class Player{
+  constructor(){this.x=canvas.width/2;this.y=canvas.height/2;this.r=16;this.hp=100;this.speed=280;}
+  update(dt){
+    let dx=0,dy=0;
+    if(keys['KeyZ']||keys['KeyW']||keys['ArrowUp'])dy--;
+    if(keys['KeyS']||keys['ArrowDown'])dy++;
+    if(keys['KeyQ']||keys['KeyA']||keys['ArrowLeft'])dx--;
+    if(keys['KeyD']||keys['ArrowRight'])dx++;
+    if(dx||dy){const l=Math.hypot(dx,dy);dx/=l;dy/=l;}
+    this.x=Math.max(this.r,Math.min(canvas.width-this.r,this.x+dx*this.speed*dt));
+    this.y=Math.max(this.r,Math.min(canvas.height-this.r,this.y+dy*this.speed*dt));
+  }
+  draw(){
+    ctx.fillStyle='#3dafff';ctx.shadowColor='#3dafff';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;
+    // HP bar
+    ctx.fillStyle='#1a0000';ctx.fillRect(this.x-22,this.y-32,44,6);
+    ctx.fillStyle=this.hp>50?'#44ff44':this.hp>25?'#ffaa00':'#ff4444';
+    ctx.fillRect(this.x-22,this.y-32,44*(this.hp/100),6);
+  }
+}
+
+class Enemy{
+  constructor(){
+    const side=Math.floor(Math.random()*4);
+    if(side===0){this.x=Math.random()*canvas.width;this.y=-24;}
+    else if(side===1){this.x=Math.random()*canvas.width;this.y=canvas.height+24;}
+    else if(side===2){this.x=-24;this.y=Math.random()*canvas.height;}
+    else{this.x=canvas.width+24;this.y=Math.random()*canvas.height;}
+    this.r=14;this.dead=false;
+  }
+  update(dt){
+    const dx=player.x-this.x,dy=player.y-this.y,d=Math.hypot(dx,dy);
+    this.x+=dx/d*140*dt;this.y+=dy/d*140*dt;
+  }
+  draw(){
+    ctx.fillStyle='#ff3344';ctx.shadowColor='#ff3344';ctx.shadowBlur=8;
+    ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;
+  }
+}
+
+class Bullet{
+  constructor(x,y,vx,vy){this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.dead=false;}
+  update(dt){this.x+=this.vx*dt;this.y+=this.vy*dt;if(this.x<-20||this.x>canvas.width+20||this.y<-20||this.y>canvas.height+20)this.dead=true;}
+  draw(){ctx.fillStyle='#ffe040';ctx.shadowColor='#ffe040';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(this.x,this.y,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
+}
+
+canvas.addEventListener('mousedown',e=>{
+  if(!playing)return;
+  const r=canvas.getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  const dx=mx-player.x,dy=my-player.y,d=Math.hypot(dx,dy);
+  bullets.push(new Bullet(player.x,player.y,dx/d*550,dy/d*550));
+});
+
+// Mobile tap to shoot
+canvas.addEventListener('touchstart',e=>{
+  if(!playing)return;e.preventDefault();
+  const t=e.touches[0];const r=canvas.getBoundingClientRect();
+  const mx=t.clientX-r.left,my=t.clientY-r.top;
+  const dx=mx-player.x,dy=my-player.y,d=Math.hypot(dx,dy);
+  bullets.push(new Bullet(player.x,player.y,dx/d*550,dy/d*550));
+},{passive:false});
+
+function showCustom(){document.getElementById('customBox').style.display='flex';}
+function startCustom(){startGame(parseFloat(document.getElementById('rate').value)||1);}
+
+function startGame(rate){
+  spawnRate=rate;
+  document.getElementById('menu').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  canvas.style.display='block';
+  resize();
+  document.getElementById('bgMusic').play().catch(()=>{});
+  player=new Player();enemies=[];bullets=[];spawnAcc=0;kills=0;
+  document.getElementById('killCount').textContent=0;
+  lastTime=performance.now();playing=true;
+  requestAnimationFrame(loop);
+}
+
+function loop(t){
+  if(!playing)return;
+  const dt=Math.min((t-lastTime)/1000,0.05);lastTime=t;
+  ctx.fillStyle='#080c18';ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Grid
+  ctx.strokeStyle='#0d1020';ctx.lineWidth=1;
+  const gs=60;
+  for(let x=0;x<canvas.width;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke();}
+  for(let y=0;y<canvas.height;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();}
+
+  spawnAcc+=dt*spawnRate;
+  while(spawnAcc>=1){spawnAcc-=1;enemies.push(new Enemy());}
+
+  player.update(dt);
+  bullets.forEach(b=>b.update(dt));
+  enemies.forEach(e=>e.update(dt));
+
+  // Collisions
+  enemies.forEach(e=>{
+    if(Math.hypot(e.x-player.x,e.y-player.y)<e.r+player.r){player.hp=Math.max(0,player.hp-15);e.dead=true;}
+    bullets.forEach(b=>{if(!b.dead&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+5){e.dead=true;b.dead=true;kills++;}});
+  });
+
+  bullets=bullets.filter(b=>!b.dead);
+  enemies=enemies.filter(e=>{return !e.dead;});
+
+  bullets.forEach(b=>b.draw());
+  enemies.forEach(e=>e.draw());
+  player.draw();
+
+  document.getElementById('hp-bar').style.width=player.hp+'%';
+  document.getElementById('killCount').textContent=kills;
+
+  if(player.hp<=0){
+    playing=false;
+    document.getElementById('bgMusic').pause();
+    setTimeout(()=>gameOver(),200);
+    return;
+  }
+  requestAnimationFrame(loop);
+}
+
+function gameOver(){
+  playing = false;
+  document.getElementById('bgMusic').pause();
+  setTimeout(() => {
+    AUTH.showModal(kills, '#ff4466', 'jeudecombat', function() {
+      backToMenu();
+    });
+  }, 400);
+}
+
+function skipSave(){} // compat
+function backToMenu(){
+  playing=false;canvas.style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('menu').style.display='flex';
+}
+
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight;}
+window.addEventListener('resize',resize);
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

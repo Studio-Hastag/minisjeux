@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>Connexions</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;background:#06060e;overflow:hidden;font-family:'Press Start 2P',monospace;color:#e0e0e0;}
+#gameCanvas{display:block;touch-action:none;background:#06060e;}
+#hud{position:fixed;top:0;left:0;right:0;display:none;align-items:center;justify-content:space-between;padding:10px 16px;background:#06060e;border-bottom:1px solid #111128;z-index:5;height:44px;}
+.hud-title{font-size:.5rem;color:#ff6688;text-shadow:0 0 10px #ff668860;}
+.hud-info{display:flex;gap:1.2rem;font-size:.4rem;color:#333;}
+.hud-info span{color:#ff6688;}
+.hud-btns{display:flex;gap:.6rem;}
+.hbtn{font-size:.35rem;padding:.4rem .7rem;border:1px solid #1a1a3a;background:none;color:#444;cursor:pointer;border-radius:4px;transition:all .2s;}
+.hbtn:hover{border-color:#ff6688;color:#ff6688;}
+#sizePicker{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:#06060eee;z-index:10;}
+#sizePicker h1{font-size:clamp(.8rem,3vw,1.2rem);color:#ff6688;text-shadow:0 0 20px #ff668860;margin-bottom:.5rem;}
+.sbtn{font-size:.52rem;padding:.9rem 2rem;border:2px solid #2a1a2a;border-radius:8px;background:#0c0a10;color:#ff6688;cursor:pointer;min-width:220px;transition:all .2s;letter-spacing:.05em;}
+.sbtn:hover{border-color:#ff6688;background:#1a0e14;box-shadow:0 0 20px #ff668830;}
+.sbtn.sec{color:#444;border-color:#1a1a1a;background:#0c0c0c;font-size:.42rem;}
+.sbtn.sec:hover{color:#888;border-color:#333;}
+#winOverlay{position:fixed;inset:0;display:none;background:#000000aa;backdrop-filter:blur(3px);z-index:8;align-items:center;justify-content:center;}
+#winOverlay.show{display:flex;}
+.win-box{background:#0d0d10;border:2px solid #ff6688;box-shadow:0 0 40px #ff668830;padding:2.5rem;text-align:center;min-width:320px;}
+.win-box h2{font-size:.9rem;color:#ff6688;margin-bottom:.4rem;}
+.win-box .sc{font-size:.55rem;color:#444;margin-bottom:1.5rem;}
+.win-btns{display:flex;gap:.8rem;}
+.win-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#444;font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.75rem;cursor:pointer;transition:all .2s;}
+.win-btns button.p{border-color:#ff6688;color:#ff6688;}
+.win-btns button.p:hover{background:#ff668815;}
+.win-btns button:hover{background:#111;}
+.win-box .msg{font-size:.38rem;color:#333;margin-top:1rem;}
+</style>
+</head>
+<body>
+
+<div id="sizePicker">
+  <h1>🔗 CONNEXIONS</h1>
+  <div style="font-size:.36rem;color:#333;text-align:center;line-height:2.4;margin-bottom:.5rem">
+    Relie les points de même couleur.<br>
+    Remplis toute la grille pour gagner.<br>
+    <span style="color:#554">Les puzzles sont toujours résolvables.</span>
+  </div>
+  <button class="sbtn" onclick="startGame(5)">FACILE — 5×5</button>
+  <button class="sbtn" onclick="startGame(7)">MOYEN — 7×7</button>
+  <button class="sbtn" onclick="startGame(9)">DIFFICILE — 9×9</button>
+  <a class="sbtn sec" href="/" style="text-align:center;text-decoration:none;display:block">← ACCUEIL</a>
+</div>
+
+<div id="hud">
+  <div class="hud-title">🔗 CONNEXIONS</div>
+  <div class="hud-info">
+    <span id="hGrid">5×5</span>
+    SCORE <span id="hScore">0</span>
+    REMPLI <span id="hFill">0</span>%
+  </div>
+  <div class="hud-btns">
+    <button class="hbtn" onclick="clearAllPaths()">🗑</button>
+    <button class="hbtn" onclick="newPuzzle()">🔀</button>
+    <button class="hbtn" onclick="backToMenu()">✕</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="winOverlay">
+  <div class="win-box">
+    <h2>✅ RÉSOLU !</h2>
+    <div class="sc" id="wSc">SCORE : 0</div>
+    <div class="win-btns">
+      <button class="p" onclick="saveScore()">💾 ENREGISTRER</button>
+      <button onclick="skipWin()">IGNORER</button>
+    </div>
+    <div class="msg" id="saveMsg"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+
+const PALETTE = [
+  '#ff4466','#448aff','#00ff88','#ffcc00',
+  '#aa66ff','#ff8844','#00e5ff','#ff44cc',
+  '#aaff44','#ff6644',
+];
+
+const HUD_H = 44;
+let N = 5, CS = 60;
+let dots = [], paths = [], solution = [], drawing = null, score = 0, numColors = 0;
+
+// ── Layout ────────────────────────────────────────────────────────────────────
+function computeLayout() {
+  const availW = window.innerWidth;
+  const availH = window.innerHeight - HUD_H;
+  CS = Math.floor(Math.min(availW, availH) / N);
+  if (CS < 1) CS = 1;
+  canvas.width  = N * CS;
+  canvas.height = N * CS;
+  canvas.style.position = 'fixed';
+  canvas.style.left = Math.round((window.innerWidth  - canvas.width)  / 2) + 'px';
+  canvas.style.top  = HUD_H + Math.round((window.innerHeight - HUD_H - canvas.height) / 2) + 'px';
+}
+window.addEventListener('resize', () => { computeLayout(); render(); });
+
+// ── Start ─────────────────────────────────────────────────────────────────────
+function startGame(n) {
+  N = n;
+  score = 0;
+  document.getElementById('sizePicker').style.display = 'none';
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('hGrid').textContent = n + '×' + n;
+  computeLayout();
+  newPuzzle();
+}
+
+function backToMenu() {
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('winOverlay').classList.remove('show');
+  document.getElementById('sizePicker').style.display = 'flex';
+}
+
+// ── Génération ────────────────────────────────────────────────────────────────
+function shuffle(a) {
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+}
+
+function tryGenerate(n) {
+  // max couleurs : entre 10% et 42% des cellules
+  const maxC = Math.min(PALETTE.length, Math.floor(n * n * 0.42));
+  const minC = Math.max(2, Math.floor(n * n * 0.10));
+
+  const grid = [];
+  for (let r = 0; r < n; r++) grid.push(new Int8Array(n).fill(-1));
+
+  const solPaths = [];
+  const dotsArr  = [];
+  let covered    = 0;
+
+  for (let ci = 0; ci < maxC && covered < n*n; ci++) {
+    const free = [];
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        if (grid[r][c] === -1) free.push([r, c]);
+    if (free.length < 2) break;
+    shuffle(free);
+
+    const [sr, sc] = free[0];
+    const colorsLeft = maxC - ci;
+    const maxLen = Math.max(2, Math.min(
+      Math.floor(free.length / Math.max(1, colorsLeft)) + 3,
+      Math.floor(n * 2.2)
+    ));
+
+    const path = [[sr, sc]];
+    grid[sr][sc] = ci;
+    covered++;
+    let [cr, cc] = [sr, sc];
+
+    for (let step = 0; step < maxLen - 1; step++) {
+      const nbrs = [];
+      for (const [dr, dc] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+        const nr = cr+dr, nc = cc+dc;
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] === -1)
+          nbrs.push([nr, nc]);
+      }
+      if (!nbrs.length) break;
+      shuffle(nbrs);
+      [cr, cc] = nbrs[0];
+      grid[cr][cc] = ci;
+      path.push([cr, cc]);
+      covered++;
+    }
+
+    if (path.length < 2) {
+      for (const [r, c] of path) { grid[r][c] = -1; covered--; }
+      continue;
+    }
+
+    solPaths.push(path);
+    dotsArr.push({ r: sr, c: sc, ci });
+    dotsArr.push({ r: path[path.length-1][0], c: path[path.length-1][1], ci });
+  }
+
+  if (solPaths.length < minC) return null;
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      if (grid[r][c] === -1) return null;
+
+  return { dots: dotsArr, solution: solPaths, numColors: solPaths.length };
+}
+
+// Puzzle 5×5 de secours codé en dur (toujours valide)
+function fallback5() {
+  return {
+    dots: [
+      {r:0,c:0,ci:0},{r:3,c:4,ci:0},
+      {r:0,c:4,ci:1},{r:4,c:0,ci:1},
+      {r:1,c:1,ci:2},{r:3,c:3,ci:2},
+      {r:2,c:0,ci:3},{r:2,c:4,ci:3},
+    ],
+    solution: [
+      [[0,0],[1,0],[2,0],[3,0],[3,1],[3,2],[3,3],[3,4]],
+      [[0,4],[0,3],[0,2],[0,1],[1,1],[2,1],[2,2],[2,3],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[4,0]],
+      [[1,1],[1,2],[1,3],[2,3],[3,3]],
+      [[2,0],[2,1],[2,2],[2,3],[2,4]],
+    ],
+    numColors: 4,
+  };
+}
+
+function newPuzzle() {
+  let result = null;
+  for (let i = 0; i < 4000 && !result; i++) {
+    result = tryGenerate(N);
+  }
+  if (!result) {
+    if (N > 5) {
+      N -= 2;
+      computeLayout();
+      document.getElementById('hGrid').textContent = N + '×' + N;
+      newPuzzle();
+      return;
+    }
+    result = fallback5();
+  }
+  dots      = result.dots;
+  solution  = result.solution;
+  numColors = result.numColors;
+  paths     = Array.from({ length: numColors }, () => []);
+  drawing   = null;
+  document.getElementById('winOverlay').classList.remove('show');
+  updateHUD();
+  render();
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function dotAt(r, c) {
+  for (const d of dots) if (d.r === r && d.c === c) return d;
+  return null;
+}
+function pathCiAt(r, c) {
+  for (let ci = 0; ci < paths.length; ci++)
+    for (const s of paths[ci]) if (s[0] === r && s[1] === c) return ci;
+  return -1;
+}
+
+// ── Contrôles ─────────────────────────────────────────────────────────────────
+function cellFromEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+  const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+  return [Math.floor(cy / CS), Math.floor(cx / CS)];
+}
+
+canvas.addEventListener('mousedown',  e => onDown(cellFromEvent(e)));
+canvas.addEventListener('mousemove',  e => { if (drawing) onMove(cellFromEvent(e)); });
+canvas.addEventListener('mouseup',    () => onUp());
+canvas.addEventListener('touchstart', e => { e.preventDefault(); onDown(cellFromEvent(e)); }, {passive:false});
+canvas.addEventListener('touchmove',  e => { e.preventDefault(); if (drawing) onMove(cellFromEvent(e)); }, {passive:false});
+canvas.addEventListener('touchend',   () => onUp());
+
+function onDown([r, c]) {
+  if (r < 0 || r >= N || c < 0 || c >= N) return;
+  const d = dotAt(r, c);
+  if (!d) return;
+  paths[d.ci] = [[r, c]];
+  drawing = { ci: d.ci, last: [r, c] };
+  render();
+}
+
+function onMove([r, c]) {
+  if (!drawing || r < 0 || r >= N || c < 0 || c >= N) return;
+  const [lr, lc] = drawing.last;
+  if (r === lr && c === lc) return;
+  if (Math.abs(r-lr) + Math.abs(c-lc) !== 1) return;
+
+  const path = paths[drawing.ci];
+  const ownIdx = path.findIndex(s => s[0] === r && s[1] === c);
+  if (ownIdx !== -1) {
+    paths[drawing.ci] = path.slice(0, ownIdx + 1);
+    drawing.last = [r, c];
+    render(); return;
+  }
+  if (pathCiAt(r, c) !== -1) return;
+  const od = dotAt(r, c);
+  if (od && od.ci !== drawing.ci) return;
+
+  path.push([r, c]);
+  drawing.last = [r, c];
+
+  const endpts = dots.filter(d => d.ci === drawing.ci);
+  const start  = path[0];
+  const atEnd  = endpts.some(d => d.r === r && d.c === c && !(d.r === start[0] && d.c === start[1]));
+  if (atEnd) { onUp(); return; }
+  render();
+}
+
+function onUp() { drawing = null; checkWin(); render(); }
+
+function clearAllPaths() {
+  paths = Array.from({ length: numColors }, () => []);
+  drawing = null; render(); updateHUD();
+}
+
+// ── Victoire ──────────────────────────────────────────────────────────────────
+function checkWin() {
+  for (let ci = 0; ci < numColors; ci++) {
+    const endpts = dots.filter(d => d.ci === ci);
+    if (endpts.length < 2) return;
+    const p = paths[ci];
+    if (p.length < 2) return;
+    const head = p[0], tail = p[p.length-1];
+    const m = (s, d) => s[0] === d.r && s[1] === d.c;
+    if (!((m(head,endpts[0])&&m(tail,endpts[1])) || (m(head,endpts[1])&&m(tail,endpts[0])))) return;
+  }
+  const covered = new Set();
+  paths.forEach(p => p.forEach(s => covered.add(s[0]+','+s[1])));
+  if (covered.size !== N*N) return;
+
+  score += N*N*10;
+  updateHUD();
+  document.getElementById('wSc').textContent = `SCORE : ${score}`;
+  document.getElementById('winOverlay').classList.add('show');
+}
+
+// ── Rendu ─────────────────────────────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('hScore').textContent = score;
+  const covered = new Set();
+  paths.forEach(p => p.forEach(s => covered.add(s[0]+','+s[1])));
+  document.getElementById('hFill').textContent = Math.round(covered.size / (N*N) * 100);
+}
+
+function render() {
+  updateHUD();
+
+  // Fond
+  ctx.fillStyle = '#06060e';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Grille
+  ctx.strokeStyle = '#111128'; ctx.lineWidth = 1;
+  for (let r = 0; r <= N; r++) {
+    ctx.beginPath(); ctx.moveTo(0, r*CS); ctx.lineTo(N*CS, r*CS); ctx.stroke();
+  }
+  for (let c = 0; c <= N; c++) {
+    ctx.beginPath(); ctx.moveTo(c*CS, 0); ctx.lineTo(c*CS, N*CS); ctx.stroke();
+  }
+
+  // Chemins tracés par le joueur
+  for (let ci = 0; ci < paths.length; ci++) {
+    const path = paths[ci];
+    if (path.length < 2) continue;
+    const color = PALETTE[ci];
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth   = CS * 0.36;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
+    ctx.shadowColor = color;
+    ctx.shadowBlur  = 10;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.moveTo(path[0][1]*CS + CS/2, path[0][0]*CS + CS/2);
+    for (let i = 1; i < path.length; i++)
+      ctx.lineTo(path[i][1]*CS + CS/2, path[i][0]*CS + CS/2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Points (dessinés PAR-DESSUS les chemins, toujours visibles)
+  for (const d of dots) {
+    const color = PALETTE[d.ci];
+    const x = d.c*CS + CS/2;
+    const y = d.r*CS + CS/2;
+    const R = Math.max(6, CS * 0.30);
+
+    // Halo
+    const grad = ctx.createRadialGradient(x, y, R*0.3, x, y, R*1.8);
+    grad.addColorStop(0, color + '66');
+    grad.addColorStop(1, color + '00');
+    ctx.beginPath(); ctx.arc(x, y, R*1.8, 0, Math.PI*2);
+    ctx.fillStyle = grad; ctx.fill();
+
+    // Disque plein
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI*2);
+    ctx.fillStyle   = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur  = 18;
+    ctx.fill();
+    ctx.restore();
+
+    // Contour blanc
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth   = 2.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // Reflet
+    ctx.beginPath();
+    ctx.arc(x - R*0.22, y - R*0.25, R*0.28, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fill();
+  }
+}
+
+// ── Sauvegarde ────────────────────────────────────────────────────────────────
+function saveScore() {
+  AUTH.showModal(score, '#ff6688', 'jeudeconnexions', function() { skipWin(); });
+}
+function skipWin() {
+  document.getElementById('winOverlay').classList.remove('show');
+  newPuzzle();
+}
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

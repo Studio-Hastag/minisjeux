@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>⭕ MORPION</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;min-height:100vh;background:#06060e;font-family:'Press Start 2P',monospace;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#aa66ff0a 1px,transparent 1px),linear-gradient(90deg,#aa66ff0a 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+
+/* Menu */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;background:#06060e;z-index:10;padding:20px;}
+#menu h1{font-size:clamp(.9rem,4vw,1.4rem);color:#aa66ff;text-shadow:0 0 24px #aa66ff60;margin-bottom:.2rem;}
+#menu .sub{font-size:.34rem;color:#2a2a4a;text-align:center;line-height:2.5;margin-bottom:.4rem;}
+.mbtn{font-size:.46rem;padding:.85rem 0;border:2px solid #2a1a3a;border-radius:8px;background:#0c0a10;color:#aa66ff;cursor:pointer;width:240px;transition:all .2s;letter-spacing:.05em;display:flex;align-items:center;justify-content:space-between;padding:.85rem 1.2rem;}
+.mbtn:hover{border-color:#aa66ff;background:#1a0e20;box-shadow:0 0 20px #aa66ff30;}
+.mbtn .sub-info{font-size:.28rem;color:#333;}
+.mbtn-back{font-size:.34rem;padding:.5rem 1rem;border:1px solid #1a1a2a;background:none;color:#333;cursor:pointer;border-radius:4px;transition:all .2s;text-decoration:none;display:inline-block;margin-top:.3rem;}
+.mbtn-back:hover{color:#888;border-color:#333;}
+
+/* Game */
+#game{position:relative;z-index:1;display:none;flex-direction:column;align-items:center;padding:60px 20px 40px;}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;display:none;align-items:center;justify-content:space-between;padding:10px 16px;background:#06060ecc;border-bottom:1px solid #111128;z-index:5;height:44px;}
+.hud-title{font-size:.48rem;color:#aa66ff;text-shadow:0 0 10px #aa66ff60;}
+.hud-info{display:flex;gap:1.2rem;font-size:.38rem;color:#333;}
+.hud-info span{color:#aa66ff;}
+.hbtn{font-size:.33rem;padding:.4rem .7rem;border:1px solid #1a1a3a;background:none;color:#444;cursor:pointer;border-radius:4px;transition:all .2s;}
+.hbtn:hover{border-color:#aa66ff;color:#aa66ff;}
+
+/* Status */
+#status{font-size:.5rem;margin-bottom:1.4rem;min-height:1.2rem;text-align:center;color:#aa66ff;text-shadow:0 0 12px #aa66ff60;line-height:1.8;}
+
+/* Board */
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(320px,85vw);}
+.cell{aspect-ratio:1;background:#0a0a18;border:2px solid #1a1a3a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:clamp(1.8rem,8vw,2.8rem);cursor:pointer;transition:all .2s;user-select:none;}
+.cell:hover:not(.taken){background:#151528;border-color:#aa66ff40;transform:scale(1.04);}
+.cell.taken{cursor:default;}
+.cell.x{color:#aa66ff;text-shadow:0 0 16px #aa66ff80;}
+.cell.o{color:#ff6688;text-shadow:0 0 16px #ff668880;}
+.cell.win{background:#aa66ff18;border-color:#aa66ff;animation:pulse .6s ease infinite alternate;}
+@keyframes pulse{from{box-shadow:0 0 8px #aa66ff40;}to{box-shadow:0 0 20px #aa66ff80;}}
+
+/* Score */
+#scoreboard{display:flex;gap:1.2rem;margin:1.4rem 0;font-size:.38rem;}
+.sb{background:#0a0a16;border:1px solid #1a1a3a;border-radius:8px;padding:.7rem 1.1rem;text-align:center;min-width:80px;}
+.sb .sb-val{font-size:.9rem;margin-top:.3rem;}
+.sb.player .sb-val{color:#aa66ff;}
+.sb.ia .sb-val{color:#ff6688;}
+.sb.draw .sb-val{color:#555;}
+
+/* Diff badge */
+#diffBadge{font-size:.3rem;color:#2a2a4a;border:1px solid #111128;padding:.3rem .7rem;border-radius:4px;margin-bottom:1rem;}
+
+/* Btn */
+.action-btn{font-family:'Press Start 2P',monospace;font-size:.38rem;padding:.65rem 1.3rem;border:2px solid #aa66ff;background:none;color:#aa66ff;cursor:pointer;transition:all .2s;border-radius:4px;margin-top:.8rem;}
+.action-btn:hover{background:#aa66ff18;}
+.action-btn.back{border-color:#1a1a3a;color:#333;margin-left:.6rem;}
+.action-btn.back:hover{color:#888;border-color:#333;}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-title">⭕ MORPION</div>
+  <div class="hud-info">
+    VICTOIRES <span id="hWins">0</span> &nbsp;|&nbsp;
+    SCORE <span id="hScore">0</span>
+  </div>
+  <div style="display:flex;gap:.5rem;">
+    <button class="hbtn" onclick="newRound()">🔄</button>
+    <button class="hbtn" onclick="backToMenu()">✕</button>
+  </div>
+</div>
+
+<div id="menu">
+  <h1>⭕ MORPION</h1>
+  <div class="sub">Toi contre l'IA. Aligne 3 symboles.<br>Tu joues toujours en premier (✕).</div>
+  <button class="mbtn" onclick="startGame('easy')">
+    <span>😊 FACILE</span><span class="sub-info">IA aléatoire</span>
+  </button>
+  <button class="mbtn" onclick="startGame('medium')">
+    <span>😤 MOYEN</span><span class="sub-info">IA semi-stratégique</span>
+  </button>
+  <button class="mbtn" onclick="startGame('hard')">
+    <span>💀 DIFFICILE</span><span class="sub-info">IA imbattable (Minimax)</span>
+  </button>
+  <a class="mbtn-back" href="/">← ACCUEIL</a>
+</div>
+
+<div id="game">
+  <div id="diffBadge"></div>
+  <div id="status"></div>
+  <div id="board"></div>
+  <div id="scoreboard">
+    <div class="sb player"><div>TOI ✕</div><div class="sb-val" id="sWins">0</div></div>
+    <div class="sb draw"><div>NUL</div><div class="sb-val" id="sDraws">0</div></div>
+    <div class="sb ia"><div>IA ⭕</div><div class="sb-val" id="sLosses">0</div></div>
+  </div>
+  <div>
+    <button class="action-btn" onclick="newRound()">🔄 NOUVELLE PARTIE</button>
+    <button class="action-btn back" onclick="backToMenu()">← MENU</button>
+  </div>
+</div>
+
+<script>
+const WINS_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let board, turn, gameOver, diff;
+let wins=0, draws=0, losses=0, score=0, totalGames=0;
+
+function startGame(d) {
+  diff = d;
+  wins=0; draws=0; losses=0; score=0; totalGames=0;
+  document.getElementById('menu').style.display='none';
+  document.getElementById('game').style.display='flex';
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('diffBadge').textContent = d==='easy'?'😊 FACILE':d==='medium'?'😤 MOYEN':'💀 DIFFICILE';
+  newRound();
+}
+
+function newRound() {
+  board = Array(9).fill(null);
+  turn  = 'X';
+  gameOver = false;
+  renderBoard();
+  setStatus('À ton tour ! ✕');
+}
+
+function renderBoard() {
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  board.forEach((v,i) => {
+    const c = document.createElement('div');
+    c.className = 'cell' + (v?' taken':'') + (v===' X'?' x':v==='O'?' o':'');
+    c.textContent = v||'';
+    if (!v && !gameOver) c.addEventListener('click', ()=>playerMove(i));
+    el.appendChild(c);
+  });
+}
+
+function highlightWin(line) {
+  const cells = document.getElementById('board').children;
+  line.forEach(i=>cells[i].classList.add('win'));
+}
+
+function setStatus(t) { document.getElementById('status').textContent=t; }
+
+function playerMove(i) {
+  if (board[i]||gameOver||turn!=='X') return;
+  board[i]='X'; renderBoard();
+  const res = checkEnd();
+  if (res) { endRound(res); return; }
+  turn='O';
+  setStatus("L'IA réfléchit... ⭕");
+  setTimeout(iaMove, 400);
+}
+
+function iaMove() {
+  const idx = diff==='easy'?iaEasy():diff==='medium'?iaMedium():iaMinimax();
+  board[idx]='O'; renderBoard();
+  const res = checkEnd();
+  if (res) { endRound(res); return; }
+  turn='X'; setStatus('À ton tour ! ✕');
+}
+
+// IA facile : aléatoire
+function iaEasy() {
+  const empty = board.map((v,i)=>v?null:i).filter(i=>i!==null);
+  return empty[Math.floor(Math.random()*empty.length)];
+}
+
+// IA moyenne : gagne si possible, bloque sinon, sinon aléatoire
+function iaMedium() {
+  for (const line of WINS_LINES) {
+    const [a,b,c]=line;
+    if (board[a]==='O'&&board[b]==='O'&&!board[c]) return c;
+    if (board[a]==='O'&&board[c]==='O'&&!board[b]) return b;
+    if (board[b]==='O'&&board[c]==='O'&&!board[a]) return a;
+  }
+  for (const line of WINS_LINES) {
+    const [a,b,c]=line;
+    if (board[a]==='X'&&board[b]==='X'&&!board[c]) return c;
+    if (board[a]==='X'&&board[c]==='X'&&!board[b]) return b;
+    if (board[b]==='X'&&board[c]==='X'&&!board[a]) return a;
+  }
+  if (!board[4]) return 4;
+  return iaEasy();
+}
+
+// IA difficile : Minimax
+function iaMinimax() {
+  let best=-Infinity, move=0;
+  board.forEach((_,i)=>{
+    if (board[i]) return;
+    board[i]='O';
+    const v=minimax(board,0,false);
+    board[i]=null;
+    if (v>best){best=v;move=i;}
+  });
+  return move;
+}
+function minimax(b,depth,isMax) {
+  const w=winner(b);
+  if (w==='O') return 10-depth;
+  if (w==='X') return depth-10;
+  if (b.every(c=>c)) return 0;
+  if (isMax) {
+    let best=-Infinity;
+    b.forEach((_,i)=>{if(b[i])return;b[i]='O';best=Math.max(best,minimax(b,depth+1,false));b[i]=null;});
+    return best;
+  } else {
+    let best=Infinity;
+    b.forEach((_,i)=>{if(b[i])return;b[i]='X';best=Math.min(best,minimax(b,depth+1,true));b[i]=null;});
+    return best;
+  }
+}
+function winner(b) {
+  for (const [a,bv,c] of WINS_LINES) if (b[a]&&b[a]===b[bv]&&b[a]===b[c]) return b[a];
+  return null;
+}
+
+function checkEnd() {
+  for (const line of WINS_LINES) {
+    const [a,b,c]=line;
+    if (board[a]&&board[a]===board[b]&&board[a]===board[c]) return {winner:board[a],line};
+  }
+  if (board.every(c=>c)) return {winner:'draw'};
+  return null;
+}
+
+function endRound(res) {
+  gameOver=true; totalGames++;
+  if (res.winner==='X') {
+    wins++;
+    const pts = diff==='easy'?100:diff==='medium'?200:400;
+    score += pts;
+    setStatus('🎉 TU AS GAGNÉ !');
+    if (res.line) highlightWin(res.line);
+  } else if (res.winner==='O') {
+    losses++;
+    score = Math.max(0, score-50);
+    setStatus('😅 L\'IA A GAGNÉ...');
+    if (res.line) highlightWin(res.line);
+  } else {
+    draws++;
+    score += 50;
+    setStatus('🤝 MATCH NUL !');
+  }
+  updateScoreboard();
+}
+
+function updateScoreboard() {
+  document.getElementById('sWins').textContent   = wins;
+  document.getElementById('sDraws').textContent  = draws;
+  document.getElementById('sLosses').textContent = losses;
+  document.getElementById('hWins').textContent   = wins;
+  document.getElementById('hScore').textContent  = score;
+
+  // Proposer sauvegarde après chaque partie si score > 0
+  if (score > 0 && (wins > 0 || draws > 0)) {
+    setTimeout(()=>{
+      AUTH.showModal(score,'#aa66ff','jeudemorpion',function(){});
+    }, 800);
+  }
+}
+
+function backToMenu() {
+  document.getElementById('game').style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('menu').style.display='flex';
+}
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

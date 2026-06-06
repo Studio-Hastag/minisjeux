@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flappy Jump</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;background:#06060e;overflow:hidden;font-family:'Press Start 2P',monospace;}
+#gameCanvas{display:block;width:100vw;height:100vh;}
+.modal-bg{display:none;position:fixed;inset:0;background:#000000bb;backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;}
+.modal-bg.active{display:flex;}
+.modal{background:#0d0d10;border:2px solid #00ffcc;box-shadow:0 0 40px #00ffcc30;padding:2.5rem;text-align:center;min-width:320px;}
+.modal h2{font-size:.9rem;color:#00ffcc;margin-bottom:.4rem;}
+.modal .sc{font-size:.55rem;color:#444;margin-bottom:1.5rem;}
+.modal input{width:100%;background:#111;border:2px solid #0a3a3a;color:#00ffcc;font-family:'Press Start 2P',monospace;font-size:.6rem;padding:.75rem;text-align:center;outline:none;margin-bottom:1rem;transition:border-color .2s;}
+.modal input:focus{border-color:#00ffcc;}
+.modal-btns{display:flex;gap:.8rem;}
+.modal-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#444;font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.75rem;cursor:pointer;transition:all .2s;}
+.modal-btns button.p{border-color:#00ffcc;color:#00ffcc;}
+.modal-btns button.p:hover{background:#00ffcc15;}
+.modal-btns button:hover{background:#111;}
+.modal .msg{font-size:.38rem;color:#333;margin-top:1rem;}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const VW=400,VH=600;
+let scale=1,offX=0,offY=0;
+
+function resize(){
+  canvas.width=innerWidth;canvas.height=innerHeight;
+  scale=Math.min(canvas.width/VW,canvas.height/VH);
+  offX=(canvas.width-VW*scale)/2;offY=(canvas.height-VH*scale)/2;
+}
+window.addEventListener('resize',resize);resize();
+function V(fn){ctx.save();ctx.translate(offX,offY);ctx.scale(scale,scale);fn();ctx.restore();}
+
+const PIPE_GAP=148,PIPE_W=52,PIPE_SPEED=2.8,BIRD_X=80,GRAVITY=0.44,FLAP_FORCE=-9;
+
+// â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Always initialise as arrays so forEach is NEVER called on undefined
+let state='idle',score=0,hiScore=0,pipeTimer=0,died=false;
+let pipes=[],particles=[];
+let bird={y:VH/2,vy:0,angle:0};
+
+function resetGame(){
+  state='running';score=0;pipeTimer=0;died=false;
+  pipes=[];particles=[];
+  bird={y:VH/2,vy:0,angle:0};
+}
+
+function flap(){
+  if(state==='idle'||state==='dead'){resetGame();return;}
+  if(state==='running'){bird.vy=FLAP_FORCE;spawnParticles(BIRD_X,bird.y,'#00ffcc',5);}
+}
+document.addEventListener('keydown',function(e){
+  if(e.code==='Space'){
+    if(document.getElementById('_auth_ov') && document.getElementById('_auth_ov').classList.contains('on')) return;
+    e.preventDefault();flap();
+  }
+});;
+canvas.addEventListener('click',function(e){
+  if(document.getElementById('_auth_ov') && document.getElementById('_auth_ov').classList.contains('on')) return;
+  flap();
+});
+canvas.addEventListener('touchstart',function(e){
+  if(document.getElementById('_auth_ov') && document.getElementById('_auth_ov').classList.contains('on')) return;
+  e.preventDefault();flap();
+},{passive:false});
+
+function spawnParticles(x,y,color,n){
+  for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:1,color});
+}
+
+function update(){
+  if(state!=='running')return;
+  bird.vy+=GRAVITY;bird.y+=bird.vy;
+  bird.angle=Math.max(-.5,Math.min(1.3,bird.vy*.07));
+  pipeTimer++;
+  if(pipeTimer>82){
+    pipeTimer=0;
+    const topH=Math.floor(Math.random()*(VH-PIPE_GAP-110))+55;
+    pipes.push({x:VW+PIPE_W+10,topH,scored:false});
+  }
+  for(let i=pipes.length-1;i>=0;i--){
+    pipes[i].x-=PIPE_SPEED;
+    if(!pipes[i].scored&&pipes[i].x+PIPE_W<BIRD_X){pipes[i].scored=true;score++;}
+    if(pipes[i].x<-PIPE_W-20){pipes.splice(i,1);continue;}
+    const p=pipes[i];const br=11;
+    if(BIRD_X+br>p.x&&BIRD_X-br<p.x+PIPE_W){
+      if(bird.y-br<p.topH||bird.y+br>p.topH+PIPE_GAP){die();return;}
+    }
+  }
+  if(bird.y+14>VH||bird.y-14<0){die();return;}
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.life-=.06;
+    if(p.life<=0)particles.splice(i,1);
+  }
+}
+
+function die(){
+  if(died)return;died=true;state='dead';
+  if(score>hiScore)hiScore=score;
+  spawnParticles(BIRD_X,bird.y,'#ff4466',12);
+  setTimeout(() => {
+    AUTH.showModal(score, '#00ffcc', 'jeudevol', function() {
+      skipSave();
+    });
+  }, 400);
+}
+
+function draw(){
+  ctx.fillStyle='#06060e';ctx.fillRect(0,0,canvas.width,canvas.height);
+  V(()=>{
+    const g=ctx.createLinearGradient(0,0,0,VH);
+    g.addColorStop(0,'#06080e');g.addColorStop(1,'#060e0a');
+    ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
+
+    // Pipes â€” pipes is always an array, never undefined
+    pipes.forEach(p=>{
+      const C='#00ffcc';
+      ctx.save();ctx.shadowColor=C;ctx.shadowBlur=14;
+      ctx.fillStyle='#0a2820';
+      ctx.fillRect(p.x,0,PIPE_W,p.topH-18);
+      ctx.fillStyle=C;ctx.fillRect(p.x-4,p.topH-18,PIPE_W+8,18);
+      ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(p.x+4,0,4,p.topH-20);
+      ctx.fillStyle='#0a2820';ctx.fillRect(p.x,p.topH+PIPE_GAP+18,PIPE_W,VH);
+      ctx.fillStyle=C;ctx.fillRect(p.x-4,p.topH+PIPE_GAP,PIPE_W+8,18);
+      ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(p.x+4,p.topH+PIPE_GAP+20,4,VH);
+      ctx.restore();
+    });
+
+    ctx.strokeStyle='#112218';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(0,VH-2);ctx.lineTo(VW,VH-2);ctx.stroke();
+
+    // Particles â€” always an array
+    particles.forEach(p=>{
+      ctx.save();ctx.globalAlpha=p.life;ctx.fillStyle=p.color;
+      ctx.shadowColor=p.color;ctx.shadowBlur=6;
+      ctx.fillRect(p.x-3,p.y-3,6,6);ctx.restore();
+    });
+
+    if(state!=='idle'){
+      ctx.save();ctx.translate(BIRD_X,bird.y);ctx.rotate(bird.angle);
+      ctx.shadowColor='#00ffcc';ctx.shadowBlur=18;ctx.fillStyle='#00ffcc';
+      ctx.beginPath();ctx.ellipse(0,0,14,11,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#00cc99';
+      ctx.beginPath();ctx.ellipse(-3,bird.vy>0?5:-5,8,4,.3,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;ctx.fillStyle='#06060e';
+      ctx.beginPath();ctx.arc(7,-3,3.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(8,-4,1.4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ff9944';
+      ctx.beginPath();ctx.moveTo(13,-1);ctx.lineTo(22,-2);ctx.lineTo(22,3);ctx.closePath();ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.textAlign='center';ctx.textBaseline='top';
+    ctx.font='bold 30px "Press Start 2P",monospace';
+    ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillText(score,VW/2+2,22);
+    ctx.fillStyle='rgba(255,255,255,.6)';ctx.shadowColor='#00ffcc';ctx.shadowBlur=12;
+    ctx.fillText(score,VW/2,20);ctx.shadowBlur=0;
+    ctx.font='8px "Press Start 2P",monospace';ctx.textAlign='left';
+    ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillText('HI '+hiScore,14,20);
+    ctx.restore();
+
+    if(state==='idle'){
+      ctx.save();
+      ctx.fillStyle='rgba(0,0,0,.48)';ctx.fillRect(0,0,VW,VH);
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='bold 18px "Press Start 2P",monospace';
+      ctx.fillStyle='#00ffcc';ctx.shadowColor='#00ffcc';ctx.shadowBlur=22;
+      ctx.fillText('FLAPPY JUMP',VW/2,VH/2-22);ctx.shadowBlur=0;
+      ctx.font='7px "Press Start 2P",monospace';
+      ctx.fillStyle=Math.floor(Date.now()/600)%2===0?'#444':'#222';
+      ctx.fillText('ESPACE / TAP pour jouer',VW/2,VH/2+12);
+      ctx.restore();
+    }
+    if(state==='dead'&&particles.length>0){
+      ctx.save();ctx.globalAlpha=particles[0].life*.3;
+      ctx.fillStyle='#ff4466';ctx.fillRect(0,0,VW,VH);ctx.restore();
+    }
+  });
+}
+
+function saveScore() {
+  AUTH.showModal(score, '#00ffcc', 'jeudevol', function() {
+    skipSave();
+  });
+}
+
+function skipSave(){
+  // Fermeture gérée par AUTH.showModal
+}
+function loop(){update();draw();requestAnimationFrame(loop);}
+loop();
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

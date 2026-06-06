@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#050508;font-family:'Inter',sans-serif;color:#e0e0e0;}
+
+/* Menu */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:#050508;z-index:10;}
+#menu h1{font-family:'Orbitron',monospace;font-size:clamp(1.5rem,5vw,2.5rem);color:#44ff44;text-shadow:0 0 30px #44ff4460;margin-bottom:1rem;letter-spacing:.1em;}
+.menu-btn{padding:14px 36px;font-family:'Orbitron',monospace;font-size:.75rem;border:2px solid #1a2a1a;background:#0a140a;color:#44ff44;cursor:pointer;letter-spacing:.1em;transition:all .2s;min-width:220px;}
+.menu-btn:hover{border-color:#44ff44;background:#44ff4415;box-shadow:0 0 20px #44ff4420;}
+.menu-btn.secondary{border-color:#1a1a1a;color:#444;font-size:.6rem;}
+.menu-btn.secondary:hover{border-color:#333;color:#666;}
+#customBox{display:none;flex-direction:column;align-items:center;gap:10px;margin-top:4px;}
+#customBox label{font-size:.65rem;color:#444;letter-spacing:.1em;}
+#customBox input{padding:10px;font-family:'Orbitron',monospace;font-size:.8rem;background:#0a0a0a;border:2px solid #1a2a1a;color:#44ff44;text-align:center;width:160px;outline:none;}
+#customBox input:focus{border-color:#44ff44;}
+.back{position:fixed;top:12px;left:12px;font-family:'Orbitron',monospace;font-size:.45rem;color:#333;text-decoration:none;border:1px solid #1a1a1a;padding:6px 10px;z-index:30;transition:all .2s;}
+.back:hover{color:#44ff44;border-color:#44ff44;}
+
+/* Canvas */
+canvas{display:none;position:fixed;inset:0;}
+
+/* HUD */
+#hud{position:fixed;top:14px;left:0;right:0;display:none;justify-content:space-between;padding:0 20px;font-family:'Orbitron',monospace;font-size:.55rem;z-index:20;pointer-events:none;}
+#hud span{color:#44ff44;text-shadow:0 0 8px #44ff4460;}
+
+/* Modal */
+.modal-bg{display:none;position:fixed;inset:0;background:#000000cc;backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;}
+.modal-bg.active{display:flex;}
+.modal{background:#0a140a;border:2px solid #44ff44;box-shadow:0 0 40px #44ff4430;padding:2.5rem 3rem;text-align:center;min-width:320px;}
+.modal h2{font-family:'Orbitron',monospace;font-size:.9rem;color:#44ff44;text-shadow:0 0 15px #44ff4480;margin-bottom:.4rem;}
+.modal .modal-score{font-size:.6rem;color:#555;margin-bottom:1.5rem;font-family:'Orbitron',monospace;}
+.modal input{width:100%;background:#050508;border:2px solid #1a2a1a;color:#44ff44;font-family:'Orbitron',monospace;font-size:.65rem;padding:.8rem;text-align:center;outline:none;margin-bottom:1rem;transition:border-color .2s;}
+.modal input:focus{border-color:#44ff44;}
+.modal-btns{display:flex;gap:.8rem;}
+.modal button{flex:1;background:none;border:2px solid #1a1a1a;color:#555;font-family:'Orbitron',monospace;font-size:.45rem;padding:.7rem;cursor:pointer;transition:all .2s;}
+.modal button.primary{border-color:#44ff44;color:#44ff44;}
+.modal button:hover{background:#111;}
+.modal button.primary:hover{background:#44ff4415;}
+.save-msg{font-size:.4rem;color:#555;margin-top:.8rem;min-height:1.2em;font-family:'Orbitron',monospace;}
+</style>
+</head>
+<body>
+
+<a class="back" href="/">← ACCUEIL</a>
+
+<div id="menu">
+  <h1>🐍 SNAKE</h1>
+  <button class="menu-btn" onclick="startGame(150)">FACILE</button>
+  <button class="menu-btn" onclick="startGame(100)">MOYEN</button>
+  <button class="menu-btn" onclick="startGame(60)">DIFFICILE</button>
+  <button class="menu-btn secondary" onclick="showCustom()">PERSONNALISÉ</button>
+  <div id="customBox">
+    <label>INTERVALLE (ms) — moins = plus rapide</label>
+    <input type="number" id="speedInput" value="100" min="20" max="300">
+    <button class="menu-btn" onclick="startCustom()">LANCER</button>
+  </div>
+</div>
+
+<div id="hud">
+  <span>SCORE : <span id="scoreVal">0</span></span>
+  <span>RECORD : <span id="hiVal">0</span></span>
+</div>
+
+<canvas id="game"></canvas>
+
+
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreVal = document.getElementById('scoreVal');
+const hiVal = document.getElementById('hiVal');
+let snake, dir, nextDir, food, interval, cellSize=24;
+let gridX, gridY, currentSpeed=120, playing=false, score=0, hiScore=0;
+
+function resize(){ canvas.width=innerWidth; canvas.height=innerHeight; }
+window.addEventListener('resize', resize);
+
+function showCustom(){ document.getElementById('customBox').style.display='flex'; }
+function startCustom(){ startGame(parseInt(document.getElementById('speedInput').value)||100); }
+
+function startGame(speed){
+  currentSpeed=speed;
+  document.getElementById('menu').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  canvas.style.display='block';
+  resize();
+  gridX=Math.floor(canvas.width/cellSize);
+  gridY=Math.floor(canvas.height/cellSize);
+  snake=[{x:Math.floor(gridX/2),y:Math.floor(gridY/2)}];
+  dir='right'; nextDir='right';
+  score=0; scoreVal.textContent=0;
+  food=randomFood();
+  playing=true;
+  clearInterval(interval);
+  interval=setInterval(loop,currentSpeed);
+}
+
+function randomFood(){
+  let pos;
+  do{ pos={x:~~(Math.random()*gridX),y:~~(Math.random()*gridY)}; }
+  while(snake.some(s=>s.x===pos.x&&s.y===pos.y));
+  return pos;
+}
+
+window.addEventListener('keydown',e=>{
+  if(!playing) return;
+  if(e.key==='ArrowUp'&&dir!=='down') nextDir='up';
+  if(e.key==='ArrowDown'&&dir!=='up') nextDir='down';
+  if(e.key==='ArrowLeft'&&dir!=='right') nextDir='left';
+  if(e.key==='ArrowRight'&&dir!=='left') nextDir='right';
+  // ZQSD
+  if(e.key==='z'&&dir!=='down') nextDir='up';
+  if(e.key==='s'&&dir!=='up') nextDir='down';
+  if(e.key==='q'&&dir!=='right') nextDir='left';
+  if(e.key==='d'&&dir!=='left') nextDir='right';
+});
+
+// Mobile swipe
+let touchX=0,touchY=0;
+canvas.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX;touchY=e.touches[0].clientY;},{passive:true});
+canvas.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchX, dy=e.changedTouches[0].clientY-touchY;
+  if(Math.abs(dx)>Math.abs(dy)){if(dx>0&&dir!=='left')nextDir='right';else if(dx<0&&dir!=='right')nextDir='left';}
+  else{if(dy>0&&dir!=='up')nextDir='down';else if(dy<0&&dir!=='down')nextDir='up';}
+},{passive:true});
+
+function loop(){
+  dir=nextDir;
+  const head={...snake[0]};
+  if(dir==='up')head.y--;
+  if(dir==='down')head.y++;
+  if(dir==='left')head.x--;
+  if(dir==='right')head.x++;
+
+  // Wall collision
+  if(head.x<0||head.y<0||head.x>=gridX||head.y>=gridY){ gameOver(); return; }
+  // Self collision
+  if(snake.some(s=>s.x===head.x&&s.y===head.y)){ gameOver(); return; }
+
+  snake.unshift(head);
+  if(head.x===food.x&&head.y===food.y){
+    score++; scoreVal.textContent=score;
+    if(score>hiScore){ hiScore=score; hiVal.textContent=hiScore; }
+    food=randomFood();
+  } else { snake.pop(); }
+  draw();
+}
+
+function draw(){
+  ctx.fillStyle='#050508'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  // Grid subtle
+  ctx.strokeStyle='#0d0d14'; ctx.lineWidth=1;
+  for(let x=0;x<gridX;x++){ ctx.beginPath();ctx.moveTo(x*cellSize,0);ctx.lineTo(x*cellSize,canvas.height);ctx.stroke(); }
+  for(let y=0;y<gridY;y++){ ctx.beginPath();ctx.moveTo(0,y*cellSize);ctx.lineTo(canvas.width,y*cellSize);ctx.stroke(); }
+  // Snake
+  snake.forEach((s,i)=>{
+    const ratio=i/snake.length;
+    ctx.fillStyle=`hsl(${130-ratio*20},80%,${50-ratio*15}%)`;
+    ctx.shadowColor='#44ff44'; ctx.shadowBlur=i===0?12:4;
+    ctx.fillRect(s.x*cellSize+1,s.y*cellSize+1,cellSize-2,cellSize-2);
+    ctx.shadowBlur=0;
+  });
+  // Food
+  ctx.fillStyle='#ff4466'; ctx.shadowColor='#ff4466'; ctx.shadowBlur=12;
+  ctx.beginPath();ctx.arc(food.x*cellSize+cellSize/2,food.y*cellSize+cellSize/2,cellSize/2-2,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;
+}
+
+function gameOver(){
+  playing=false;
+  clearInterval(interval);
+  setTimeout(() => {
+    AUTH.showModal(score, '#00e5ff', 'jeudeserpent', function() {
+      backToMenu();
+    });
+  }, 400);
+}
+
+function skipSave(){} // compat
+
+function backToMenu(){
+  playing=false; clearInterval(interval);
+  canvas.style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('menu').style.display='flex';
+}
+
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

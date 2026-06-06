@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🃏 TAROT</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@400;600;700&display=swap');
+:root{
+  --bg:#06040e;--panel:#0c0818;--border:#1a1030;--text:#d8d0f0;--dim:#3a2a5a;
+  --gold:#ffcc44;--glow:#ffcc4425;--red:#ff4466;--blue:#4488ff;--green:#44dd88;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{min-height:100vh;background:var(--bg);font-family:'Syne',sans-serif;color:var(--text);overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,#1a0a3a20,transparent);pointer-events:none;}
+
+/* ── ÉCRAN TITRE ─────────────────────────────── */
+#screen-title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;z-index:50;background:var(--bg);}
+#screen-title h1{font-family:'Press Start 2P',monospace;font-size:clamp(1rem,4vw,1.8rem);color:var(--gold);text-shadow:0 0 30px var(--glow);margin-bottom:.3rem;}
+#screen-title .sub{font-size:.75rem;color:var(--dim);letter-spacing:.2em;text-transform:uppercase;margin-bottom:.8rem;}
+#screen-title .rules-btn{font-family:'Press Start 2P',monospace;font-size:.34rem;padding:.55rem 1.1rem;border:1px solid #2a1a4a;background:none;color:#444;cursor:pointer;border-radius:4px;transition:all .2s;}
+#screen-title .rules-btn:hover{color:#888;border-color:#443;}
+.start-btn{font-family:'Press Start 2P',monospace;font-size:.6rem;padding:1rem 2.4rem;border:2px solid var(--gold);background:none;color:var(--gold);cursor:pointer;letter-spacing:.08em;transition:all .2s;border-radius:6px;}
+.start-btn:hover{background:#ffcc4415;box-shadow:0 0 20px var(--glow);}
+.back-link{font-family:'Press Start 2P',monospace;font-size:.32rem;color:#222;text-decoration:none;border:1px solid #1a0a2a;padding:.4rem .8rem;border-radius:4px;transition:color .2s;}
+.back-link:hover{color:#666;}
+
+/* ── TABLE DE JEU ────────────────────────────── */
+#screen-game{position:fixed;inset:0;display:none;flex-direction:column;background:var(--bg);}
+
+/* HUD */
+#hud{height:42px;background:#0a0616;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 14px;flex-shrink:0;}
+.hud-title{font-family:'Press Start 2P',monospace;font-size:.4rem;color:var(--gold);}
+.hud-scores{display:flex;gap:1.4rem;font-family:'Press Start 2P',monospace;font-size:.32rem;}
+.hud-scores span{color:var(--dim);}
+.hud-scores b{color:var(--gold);}
+.hbtn{font-family:'Press Start 2P',monospace;font-size:.3rem;padding:.32rem .6rem;border:1px solid #1a0a2a;background:none;color:#333;cursor:pointer;border-radius:3px;transition:all .2s;}
+.hbtn:hover{color:#666;border-color:#332;}
+
+/* Table */
+#table{flex:1;position:relative;display:flex;flex-direction:column;overflow:hidden;}
+
+/* Zones joueurs */
+.player-zone{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.player-name{font-family:'Press Start 2P',monospace;font-size:.3rem;padding:.25rem .55rem;border-radius:3px;white-space:nowrap;}
+.player-name.preneur{color:var(--gold);text-shadow:0 0 8px var(--glow);}
+.player-name.you{color:var(--green);}
+.player-name.ia{color:var(--dim);}
+.pli-count{font-family:'Press Start 2P',monospace;font-size:.26rem;color:#2a1a4a;}
+
+/* Zone centrale */
+#zone-centre{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;}
+#tapis{width:260px;height:155px;border:1px solid #2a1a4a;background:#100820;border-radius:10px;position:relative;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 30px #00000080;}
+#msg-pli{font-family:'Press Start 2P',monospace;font-size:.32rem;color:var(--gold);text-align:center;min-height:1.2rem;letter-spacing:.04em;}
+#annonce-zone{font-family:'Press Start 2P',monospace;font-size:.32rem;color:var(--green);text-align:center;}
+
+/* Cartes sur le tapis */
+.carte-tapis{position:absolute;border-radius:6px;box-shadow:0 4px 16px #00000066;}
+.carte-tapis:nth-child(1){top:10px;left:50%;transform:translateX(-50%);}
+.carte-tapis:nth-child(2){top:50%;left:10px;transform:translateY(-50%);}
+.carte-tapis:nth-child(3){top:50%;right:10px;transform:translateY(-50%);}
+.carte-tapis:nth-child(4){bottom:10px;left:50%;transform:translateX(-50%);}
+
+/* Main du joueur */
+#main-joueur{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:center;align-items:flex-end;padding-bottom:4px;gap:0;}
+.carte{display:inline-block;cursor:pointer;transition:transform .15s;margin:0 -8px;}
+.carte:hover{transform:translateY(-14px);z-index:10;}
+.carte.selected{transform:translateY(-20px);z-index:11;}
+.carte.jouable{cursor:pointer;}
+.carte.non-jouable{opacity:.55;cursor:not-allowed;}
+.carte-svg{border-radius:6px;box-shadow:0 3px 10px #00000080;display:block;}
+.carte-dos{border-radius:6px;background:linear-gradient(135deg,#1a0a3a,#0a0618);border:1px solid #2a1a4a;display:flex;align-items:center;justify-content:center;font-size:1rem;}
+
+/* ── PHASES UI ────────────────────────────────── */
+/* Enchères */
+#screen-enchere{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000000cc;backdrop-filter:blur(6px);z-index:30;flex-direction:column;gap:.8rem;}
+#screen-enchere h2{font-family:'Press Start 2P',monospace;font-size:.7rem;color:var(--gold);margin-bottom:.5rem;}
+.enchere-info{font-size:.75rem;color:var(--dim);margin-bottom:.5rem;text-align:center;line-height:2;}
+.btn-enchere{font-family:'Press Start 2P',monospace;font-size:.44rem;padding:.75rem 1.8rem;border:2px solid #2a1a4a;background:#0c0818;color:var(--text);cursor:pointer;transition:all .2s;min-width:200px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;}
+.btn-enchere:hover:not(:disabled){border-color:var(--gold);color:var(--gold);background:#12091e;}
+.btn-enchere:disabled{opacity:.3;cursor:not-allowed;}
+.btn-enchere .mult{font-size:.3rem;color:var(--dim);}
+.btn-enchere.passer{border-color:#1a0a2a;color:#333;}
+.btn-enchere.passer:hover{color:#666;border-color:#332;}
+
+/* Écart */
+#screen-ecart{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000000cc;backdrop-filter:blur(6px);z-index:30;flex-direction:column;gap:.8rem;}
+#screen-ecart h2{font-family:'Press Start 2P',monospace;font-size:.6rem;color:var(--gold);}
+.ecart-info{font-size:.75rem;color:var(--dim);text-align:center;line-height:2;}
+#ecart-cartes{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:600px;margin:.5rem 0;}
+.carte-ecart-slot{border:2px dashed #2a1a4a;border-radius:6px;background:#080514;}
+#btn-valider-ecart{font-family:'Press Start 2P',monospace;font-size:.46rem;padding:.8rem 2rem;border:2px solid var(--gold);background:none;color:var(--gold);cursor:pointer;border-radius:6px;transition:all .2s;}
+#btn-valider-ecart:hover{background:#ffcc4415;}
+#btn-valider-ecart:disabled{opacity:.3;cursor:not-allowed;}
+
+/* Poignée */
+#screen-poignee{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000000cc;backdrop-filter:blur(6px);z-index:30;flex-direction:column;gap:.8rem;}
+#screen-poignee h2{font-family:'Press Start 2P',monospace;font-size:.55rem;color:var(--gold);}
+.poignee-info{font-size:.75rem;color:var(--dim);text-align:center;line-height:2;}
+#poignee-cartes{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:500px;margin:.5rem 0;}
+.poignee-btn-group{display:flex;gap:.8rem;}
+.btn-poignee{font-family:'Press Start 2P',monospace;font-size:.38rem;padding:.65rem 1.2rem;border:2px solid #2a1a4a;background:#0c0818;color:var(--text);cursor:pointer;border-radius:6px;transition:all .2s;}
+.btn-poignee.ok{border-color:var(--gold);color:var(--gold);}
+.btn-poignee:hover{background:#12091e;}
+
+/* Résultat */
+#screen-resultat{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000000cc;backdrop-filter:blur(6px);z-index:40;}
+.res-box{background:#0c0818;border:2px solid var(--gold);box-shadow:0 0 40px var(--glow);border-radius:12px;padding:2.4rem;text-align:center;max-width:480px;width:90%;}
+.res-box h2{font-family:'Press Start 2P',monospace;font-size:.85rem;color:var(--gold);margin-bottom:.5rem;}
+.res-score{font-family:'Press Start 2P',monospace;font-size:1.3rem;color:var(--gold);text-shadow:0 0 16px var(--glow);margin:1rem 0 .3rem;}
+.res-detail{font-size:.78rem;color:var(--dim);line-height:2.2;margin-bottom:1.2rem;}
+.res-btns{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap;}
+.res-btns button{font-family:'Press Start 2P',monospace;font-size:.36rem;padding:.65rem 1.1rem;border:2px solid #2a1a4a;background:none;color:#444;cursor:pointer;border-radius:5px;transition:all .2s;}
+.res-btns button.p{border-color:var(--gold);color:var(--gold);}
+.res-btns button:hover{background:#111;color:#888;}
+.res-btns button.p:hover{background:#ffcc4415;}
+.res-msg{font-family:'Press Start 2P',monospace;font-size:.3rem;margin-top:.7rem;min-height:.9rem;}
+.res-msg.ok{color:var(--green);}.res-msg.err{color:var(--red);}
+
+/* Log */
+#log{position:absolute;bottom:85px;right:8px;width:180px;max-height:90px;overflow-y:auto;display:flex;flex-direction:column-reverse;gap:2px;pointer-events:none;}
+.log-line{font-family:'Press Start 2P',monospace;font-size:.24rem;color:#2a1a4a;padding:2px 4px;}
+.log-line.highlight{color:var(--gold);}
+
+/* Règles */
+#screen-regles{position:fixed;inset:0;display:none;overflow-y:auto;z-index:60;background:#06040eee;padding:40px 20px;}
+.regles-box{max-width:620px;margin:0 auto;background:#0c0818;border:1px solid var(--border);border-radius:10px;padding:2rem;}
+.regles-box h2{font-family:'Press Start 2P',monospace;font-size:.7rem;color:var(--gold);margin-bottom:1.4rem;}
+.regles-box h3{font-family:'Press Start 2P',monospace;font-size:.42rem;color:var(--dim);margin:.9rem 0 .4rem;}
+.regles-box p,.regles-box li{font-size:.78rem;color:#888;line-height:1.9;margin-bottom:.3rem;}
+.regles-box ul{padding-left:1.2rem;}
+.btn-close-regles{font-family:'Press Start 2P',monospace;font-size:.38rem;padding:.65rem 1.2rem;border:2px solid var(--gold);background:none;color:var(--gold);cursor:pointer;border-radius:5px;margin-top:1.2rem;}
+</style>
+</head>
+<body>
+
+<!-- TITRE -->
+<div id="screen-title">
+  <h1>🃏 TAROT</h1>
+  <div class="sub">Tarot Français Classique</div>
+  <button class="start-btn" onclick="startPartie()">▶ JOUER</button>
+  <button class="rules-btn" onclick="showRegles()">📖 Règles du jeu</button>
+  <a class="back-link" href="/">← ACCUEIL</a>
+</div>
+
+<!-- JEU -->
+<div id="screen-game">
+  <div id="hud">
+    <div class="hud-title">🃏 TAROT</div>
+    <div id="hud-scores" class="hud-scores">
+      <span>Vous : <b id="score-you">0</b></span>
+      <span id="score-ia1-wrap">IA 1 : <b id="score-ia1">0</b></span>
+      <span id="score-ia2-wrap">IA 2 : <b id="score-ia2">0</b></span>
+      <span id="score-ia3-wrap">IA 3 : <b id="score-ia3">0</b></span>
+    </div>
+    <button class="hbtn" onclick="quitGame()">✕ QUITTER</button>
+  </div>
+  <div id="table">
+    <!-- Zones joueurs IA -->
+    <div class="player-zone" id="zone-ia1" style="top:8px;left:50%;transform:translateX(-50%)">
+      <div class="player-name ia" id="name-ia1">IA 1</div>
+      <div id="hand-ia1"></div>
+      <div class="pli-count" id="pli-ia1">0 pli</div>
+    </div>
+    <div class="player-zone" id="zone-ia2" style="top:50%;left:8px;transform:translateY(-50%)">
+      <div class="player-name ia" id="name-ia2">IA 2</div>
+      <div id="hand-ia2"></div>
+      <div class="pli-count" id="pli-ia2">0 pli</div>
+    </div>
+    <div class="player-zone" id="zone-ia3" style="top:50%;right:8px;transform:translateY(-50%)">
+      <div class="player-name ia" id="name-ia3">IA 3</div>
+      <div id="hand-ia3"></div>
+      <div class="pli-count" id="pli-ia3">0 pli</div>
+    </div>
+
+    <!-- Centre -->
+    <div id="zone-centre">
+      <div id="annonce-zone"></div>
+      <div id="tapis"></div>
+      <div id="msg-pli"></div>
+    </div>
+
+    <!-- Log -->
+    <div id="log"></div>
+
+    <!-- Main joueur humain -->
+    <div id="main-joueur"></div>
+    <div class="player-zone" style="bottom:85px;left:50%;transform:translateX(-50%)">
+      <div class="player-name you" id="name-you">VOUS</div>
+      <div class="pli-count" id="pli-you">0 pli</div>
+    </div>
+  </div>
+</div>
+
+<!-- ENCHÈRES -->
+<div id="screen-enchere">
+  <h2>🎴 ENCHÈRES</h2>
+  <div class="enchere-info" id="enchere-info">À vous de parler</div>
+  <button class="btn-enchere" id="btn-prise"    onclick="enchereJoueur('prise')">   PRISE    <span class="mult">×1</span></button>
+  <button class="btn-enchere" id="btn-garde"    onclick="enchereJoueur('garde')">   GARDE    <span class="mult">×2</span></button>
+  <button class="btn-enchere" id="btn-gsans"    onclick="enchereJoueur('garde_sans')">GARDE SANS<span class="mult">×4</span></button>
+  <button class="btn-enchere" id="btn-gcontre"  onclick="enchereJoueur('garde_contre')">GARDE CONTRE<span class="mult">×6</span></button>
+  <button class="btn-enchere passer"             onclick="enchereJoueur('passer')">  PASSER   <span class="mult">—</span></button>
+</div>
+
+<!-- ÉCART -->
+<div id="screen-ecart">
+  <h2>🗑️ CHOISIR L'ÉCART</h2>
+  <div class="ecart-info" id="ecart-info">Écartez 6 cartes (ni roi, ni bout, ni atout si possible)</div>
+  <div id="ecart-cartes"></div>
+  <button id="btn-valider-ecart" disabled onclick="validerEcart()">✅ VALIDER L'ÉCART (<span id="ecart-count">0</span>/6)</button>
+</div>
+
+<!-- POIGNÉE -->
+<div id="screen-poignee">
+  <h2>✊ POIGNÉE ?</h2>
+  <div class="poignee-info" id="poignee-info">Vous avez 10+ atouts. Voulez-vous déclarer une poignée ?</div>
+  <div id="poignee-cartes"></div>
+  <div class="poignee-btn-group">
+    <button class="btn-poignee ok" onclick="validerPoignee()">✅ DÉCLARER</button>
+    <button class="btn-poignee"    onclick="refuserPoignee()">✕ NON MERCI</button>
+  </div>
+</div>
+
+<!-- RÉSULTAT -->
+<div id="screen-resultat">
+  <div class="res-box">
+    <h2 id="res-titre">FIN DE PARTIE</h2>
+    <div class="res-score" id="res-score"></div>
+    <div class="res-detail" id="res-detail"></div>
+    <div class="res-btns">
+      <button class="p" id="res-save-btn" onclick="sauvegarderScore()">💾 ENREGISTRER</button>
+      <button onclick="rejouer()">🔄 REJOUER</button>
+      <button onclick="quitGame()">← MENU</button>
+    </div>
+    <div class="res-msg" id="res-msg"></div>
+  </div>
+</div>
+
+<!-- RÈGLES -->
+<div id="screen-regles">
+  <div class="regles-box">
+    <h2>📖 RÈGLES DU TAROT</h2>
+    <h3>Le jeu</h3>
+    <p>78 cartes : 14 par couleur (Pique, Cœur, Carreau, Trèfle) + 21 atouts + l'Excuse (★). Vous jouez contre 3 IA.</p>
+
+    <h3>Distribution</h3>
+    <p>18 cartes par joueur + 6 au chien. Le preneur prend le chien (sauf Garde Sans/Contre) et écarte 6 cartes.</p>
+
+    <h3>Les enchères</h3>
+    <ul>
+      <li><b>Prise</b> — le preneur prend le chien. Coefficient ×1</li>
+      <li><b>Garde</b> — idem, coefficient ×2</li>
+      <li><b>Garde Sans</b> — le chien va au preneur SANS être regardé. ×4</li>
+      <li><b>Garde Contre</b> — le chien va aux défenseurs. ×6</li>
+    </ul>
+
+    <h3>Ordre des cartes</h3>
+    <p>Atouts : 21 (Le Monde) > 20 > … > 2 > 1 (Le Petit) > Excuse<br>
+    Couleur : Roi > Dame > Cavalier > Valet > 10 > … > 1</p>
+
+    <h3>Règles de jeu</h3>
+    <ul>
+      <li>Fournir la couleur demandée si possible</li>
+      <li>Sinon, couper (jouer un atout) en montant si possible</li>
+      <li>L'Excuse peut être jouée à tout moment mais ne fait pas gagner le pli</li>
+      <li>Le roi d'atout 21 ne peut jamais être coupé</li>
+    </ul>
+
+    <h3>Les bouts (★)</h3>
+    <p>Petit (atout 1), Monde (atout 21), Excuse. Valent 4,5 pts chacun.<br>
+    Le preneur doit atteindre : 56 pts (0 bout), 51 (1 bout), 41 (2 bouts), 36 (3 bouts).</p>
+
+    <h3>Valeurs</h3>
+    <p>Roi=4,5 · Dame=3,5 · Cavalier=2,5 · Valet=1,5 · Autres=0,5 · Bouts=4,5</p>
+
+    <h3>Score</h3>
+    <p>(différence) × coefficient. Positif si le preneur réussit, négatif sinon.</p>
+
+    <h3>Bonus</h3>
+    <ul>
+      <li><b>Poignée</b> : déclarer 10/13/15 atouts → +20/+30/+40 × coefficient</li>
+      <li><b>Petit au bout</b> : le Petit gagne le dernier pli → +10 × coefficient</li>
+      <li><b>Chelem</b> : gagner tous les plis → +200 (annoncé +400)</li>
+    </ul>
+
+    <button class="btn-close-regles" onclick="hideRegles()">✕ FERMER</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// DONNÉES ET CONSTANTES
+// ══════════════════════════════════════════════════════════════
+
+const COULEURS = ['♠','♥','♦','♣'];
+const NOMS_COULEUR = {
+  '♠':['1','2','3','4','5','6','7','8','9','10','V','C','D','R'],
+  '♥':['1','2','3','4','5','6','7','8','9','10','V','C','D','R'],
+  '♦':['1','2','3','4','5','6','7','8','9','10','V','C','D','R'],
+  '♣':['1','2','3','4','5','6','7','8','9','10','V','C','D','R'],
+};
+const COULEUR_BG = {'♠':'#1a1a2a','♥':'#2a0a12','♦':'#2a0a12','♣':'#0a1a12'};
+const COULEUR_FG = {'♠':'#aabbff','♥':'#ff6688','♦':'#ff8844','♣':'#44ddaa'};
+
+// Valeurs points
+function valCarte(c) {
+  if (c.type === 'excuse') return 4.5;
+  if (c.type === 'atout') {
+    if (c.val === 1 || c.val === 21) return 4.5;
+    return 0.5;
+  }
+  if (c.val === 14) return 4.5; // Roi
+  if (c.val === 13) return 3.5; // Dame
+  if (c.val === 12) return 2.5; // Cavalier
+  if (c.val === 11) return 1.5; // Valet
+  return 0.5;
+}
+
+function estBout(c) {
+  return c.type === 'excuse' || (c.type === 'atout' && (c.val === 1 || c.val === 21));
+}
+
+// Construire le jeu complet (78 cartes)
+function buildDeck() {
+  const deck = [];
+  // 56 cartes couleur
+  for (const coul of COULEURS) {
+    for (let v = 1; v <= 14; v++) {
+      deck.push({ type:'couleur', couleur:coul, val:v,
+        id: `${coul}${v}`,
+        label: NOMS_COULEUR[coul][v-1],
+        labelLong: (v<=10?v:['','','','','','','','','','','V','C','D','R'][v]) + coul
+      });
+    }
+  }
+  // 21 atouts
+  for (let v = 1; v <= 21; v++) {
+    deck.push({ type:'atout', val:v, id:`AT${v}`,
+      label: v === 1 ? 'I' : v === 21 ? 'XXI' : String(v),
+      labelLong: `Atout ${v}${v===1?' (Petit)':v===21?' (Monde)':''}`
+    });
+  }
+  // Excuse
+  deck.push({ type:'excuse', val:0, id:'EX', label:'★', labelLong:'Excuse (★)' });
+  return deck;
+}
+
+// Forcer la valeur de tri
+function forceVal(c) {
+  if (c.type === 'excuse') return 0.5; // trie presque comme 0 atout
+  if (c.type === 'atout')  return c.val;
+  return c.val; // couleur 1-14
+}
+
+// Mélanger
+function shuffle(arr) {
+  for (let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}
+  return arr;
+}
+
+// ══════════════════════════════════════════════════════════════
+// ÉTAT DE JEU
+// ══════════════════════════════════════════════════════════════
+
+let state = {
+  mains: [[],[],[],[]],  // 0=joueur, 1-3=IA
+  chien: [],
+  ecart: [],
+  contrat: null,         // prise/garde/garde_sans/garde_contre
+  preneur: -1,           // 0-3
+  multiplicateur: 1,
+  pliEnCours: [],        // [{joueur, carte}]
+  premierJoueur: 0,      // qui commence ce pli
+  joueurActuel: 0,
+  plisGagnes: [[],[],[],[]], // plis de chaque joueur
+  scoreTotal: [0,0,0,0],
+  poignee: null,         // {joueur, nb}
+  petitAuBout: null,     // joueur qui a gagné le dernier pli avec le Petit
+  enchereMax: 'passer',
+  enchereOrder: ['prise','garde','garde_sans','garde_contre'],
+  phase: 'enchere',      // enchere|ecart|poignee|jeu|fin
+  ecartSelection: [],
+  poigneeSelection: [],
+};
+
+// ══════════════════════════════════════════════════════════════
+// GÉNÉRATION SVG CARTES
+// ══════════════════════════════════════════════════════════════
+
+function svgCarte(c, w, h) {
+  if (!c) return svgDos(w, h);
+
+  // Couleurs : rouge pour ♥♦, noir pour ♠♣, violet pour atouts
+  const isRouge  = c.type==='couleur' && (c.couleur==='♥'||c.couleur==='♦');
+  const isNoir   = c.type==='couleur' && (c.couleur==='♠'||c.couleur==='♣');
+  const isAtout  = c.type==='atout';
+  const isExcuse = c.type==='excuse';
+  const isBout   = estBout(c);
+
+  // Fond carte : blanc cassé (cartes couleur) ou crème légèrement violacé (atouts)
+  const bg   = isAtout||isExcuse ? '#f5f0ff' : '#fdfbf5';
+  // Couleur texte principal
+  const fg   = isRouge ? '#cc1133' : isNoir ? '#111133' : isAtout ? '#4a1a8a' : '#cc1133';
+  // Symbole couleur pour affichage
+  const sym  = c.type==='couleur' ? c.couleur
+             : isAtout ? '✦' : '★';
+  // Valeur affichée coin haut-gauche
+  const valTxt = c.type==='couleur'
+    ? (['','A','2','3','4','5','6','7','8','9','10','V','C','D','R'][c.val]||c.val)
+    : isExcuse ? '★' : String(c.val);
+
+  // Taille de police adaptée
+  const fsCorner = Math.max(7, Math.round(h * 0.13));
+  const fsMid    = Math.max(10, Math.round(h * 0.22));
+  const fsSym    = Math.max(8,  Math.round(h * 0.16));
+  const r = 5;
+  const bw = isBout ? 2 : 1;
+  const borderColor = isBout ? '#bb9900' : '#c0b8d0';
+
+  // Nom long des atouts (affiché en petit au centre)
+  const atoutNoms = ['','Le Petit','II','III','IV','V','VI','VII','VIII','IX','X',
+    'XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','Le Monde'];
+  const atoutLabel = isAtout ? (atoutNoms[c.val]||String(c.val)) : '';
+
+  // Motif central : symboles couleur pour les cartes numérales
+  function pipesFor(n, couleur, color, cw, ch) {
+    const s = Math.max(6, Math.round(ch * 0.13));
+    const positions = {
+      1: [[0.5,0.5]],
+      2: [[0.5,0.28],[0.5,0.72]],
+      3: [[0.5,0.25],[0.5,0.5],[0.5,0.75]],
+      4: [[0.3,0.28],[0.7,0.28],[0.3,0.72],[0.7,0.72]],
+      5: [[0.3,0.25],[0.7,0.25],[0.5,0.5],[0.3,0.75],[0.7,0.75]],
+      6: [[0.3,0.25],[0.7,0.25],[0.3,0.5],[0.7,0.5],[0.3,0.75],[0.7,0.75]],
+      7: [[0.3,0.22],[0.7,0.22],[0.5,0.38],[0.3,0.54],[0.7,0.54],[0.3,0.72],[0.7,0.72]],
+      8: [[0.3,0.22],[0.7,0.22],[0.5,0.37],[0.3,0.5],[0.7,0.5],[0.5,0.63],[0.3,0.78],[0.7,0.78]],
+      9: [[0.3,0.2],[0.7,0.2],[0.3,0.37],[0.7,0.37],[0.5,0.5],[0.3,0.63],[0.7,0.63],[0.3,0.8],[0.7,0.8]],
+      10:[[0.3,0.18],[0.7,0.18],[0.5,0.3],[0.3,0.42],[0.7,0.42],[0.3,0.58],[0.7,0.58],[0.5,0.7],[0.3,0.82],[0.7,0.82]],
+    };
+    if (n < 1 || n > 10 || !positions[n]) return '';
+    return positions[n].map(([px,py]) =>
+      `<text x="${Math.round(cw*px)}" y="${Math.round(ch*py)+s/3}" font-family="serif" font-size="${s}" fill="${color}" text-anchor="middle">${couleur}</text>`
+    ).join('');
+  }
+
+  // Zone centrale du SVG
+  let centre = '';
+  if (c.type === 'couleur') {
+    if (c.val <= 10) {
+      // Cartes numérales : afficher les pips
+      centre = pipesFor(c.val, c.couleur, fg, w, h);
+    } else {
+      // Figures : initiale stylisée + symbole
+      const figLabel = ['','','','','','','','','','','','V','C','D','R'][c.val];
+      centre = `<text x="${w/2}" y="${Math.round(h*0.52)}" font-family="Georgia,serif" font-size="${Math.round(h*0.30)}" fill="${fg}" text-anchor="middle" font-weight="bold" opacity="0.15">${c.couleur}</text>
+<text x="${w/2}" y="${Math.round(h*0.56)}" font-family="Georgia,serif" font-size="${Math.round(h*0.22)}" fill="${fg}" text-anchor="middle" font-weight="bold">${figLabel}</text>`;
+    }
+  } else if (isAtout) {
+    // Atouts : numéro romain en grand + nom en petit
+    const romains = ['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI'];
+    const romain = romains[c.val] || String(c.val);
+    centre = `
+<text x="${w/2}" y="${Math.round(h*0.52)}" font-family="Georgia,serif" font-size="${Math.round(h*0.26)}" fill="${fg}" text-anchor="middle" font-weight="bold">${romain}</text>
+<text x="${w/2}" y="${Math.round(h*0.68)}" font-family="Georgia,serif" font-size="${Math.max(6,Math.round(h*0.085))}" fill="${fg}" text-anchor="middle" opacity="0.75">${atoutLabel}</text>`;
+  } else {
+    // Excuse
+    centre = `<text x="${w/2}" y="${Math.round(h*0.57)}" font-family="Georgia,serif" font-size="${Math.round(h*0.32)}" fill="#cc1133" text-anchor="middle">★</text>`;
+  }
+
+  // Fond coloré subtil pour atouts
+  const bgOverlay = isAtout ? `<rect x="${bw}" y="${bw}" width="${w-2*bw}" height="${h-2*bw}" rx="${r-1}" fill="#7744cc" opacity="0.06"/>` : '';
+  // Bout → double cadre doré
+  const boutDeco = isBout ? `<rect x="3" y="3" width="${w-6}" height="${h-6}" rx="${r-1}" fill="none" stroke="#cc9900" stroke-width="1.2" stroke-dasharray="3,2"/>` : '';
+
+  return `<svg class="carte-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+  <rect x="${bw/2}" y="${bw/2}" width="${w-bw}" height="${h-bw}" rx="${r}" fill="${bg}" stroke="${borderColor}" stroke-width="${bw}"/>
+  ${bgOverlay}${boutDeco}
+  <!-- Coin haut-gauche -->
+  <text x="4" y="${fsCorner+3}" font-family="Georgia,serif" font-size="${fsCorner}" fill="${fg}" font-weight="bold">${valTxt}</text>
+  <text x="4" y="${fsCorner*2+4}" font-family="Georgia,serif" font-size="${fsSym}" fill="${fg}">${sym}</text>
+  <!-- Coin bas-droit (retourné) -->
+  <g transform="rotate(180,${w/2},${h/2})">
+    <text x="4" y="${fsCorner+3}" font-family="Georgia,serif" font-size="${fsCorner}" fill="${fg}" font-weight="bold">${valTxt}</text>
+    <text x="4" y="${fsCorner*2+4}" font-family="Georgia,serif" font-size="${fsSym}" fill="${fg}">${sym}</text>
+  </g>
+  <!-- Centre -->
+  ${centre}
+</svg>`;
+}
+
+function svgDos(w, h) {
+  const s = Math.max(5, Math.round(Math.min(w,h)*0.12));
+  // Motif losanges
+  let patt = '';
+  for (let r=0;r<Math.ceil(h/s)+1;r++) for(let c2=0;c2<Math.ceil(w/s)+1;c2++) {
+    const x=c2*s+(r%2?s/2:0), y=r*s;
+    patt+=`<polygon points="${x},${y-s*0.4} ${x+s*0.4},${y} ${x},${y+s*0.4} ${x-s*0.4},${y}" fill="#2a1060" opacity="0.5"/>`;
+  }
+  return `<svg class="carte-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+  <defs><clipPath id="cp${w}x${h}"><rect x="1" y="1" width="${w-2}" height="${h-2}" rx="6"/></clipPath></defs>
+  <rect x="1" y="1" width="${w-2}" height="${h-2}" rx="6" fill="#1a0838" stroke="#4a2080" stroke-width="1.5"/>
+  <g clip-path="url(#cp${w}x${h})">${patt}</g>
+  <rect x="4" y="4" width="${w-8}" height="${h-8}" rx="4" fill="none" stroke="#6633cc" stroke-width="1" opacity="0.6"/>
+  <text x="${w/2}" y="${h/2+5}" font-family="Georgia,serif" font-size="${Math.round(Math.min(w,h)*0.28)}" fill="#7744cc" text-anchor="middle" opacity="0.7">✦</text>
+</svg>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDU DES MAINS
+// ══════════════════════════════════════════════════════════════
+
+const CW = 68, CH = 108; // taille carte joueur
+const CW_S = 44, CH_S = 70; // carte tapis/IA
+
+function renderMainJoueur() {
+  const main = state.mains[0];
+  // Trier : atouts d'abord, puis par couleur, puis par valeur
+  const sorted = [...main].sort((a,b) => sortCarte(a,b));
+  const el = document.getElementById('main-joueur');
+
+  // Espacement dynamique
+  const maxW = window.innerWidth - 20;
+  const overlap = Math.min(8, Math.max(-20, maxW/sorted.length - CW));
+
+  el.innerHTML = sorted.map((c,i) => {
+    const jouable = state.phase==='jeu' && state.joueurActuel===0 && isJouable(c, state.pliEnCours, main);
+    const selected = state.phase==='ecart' && state.ecartSelection.includes(c.id)
+                  || state.phase==='poignee' && state.poigneeSelection.includes(c.id);
+    const nonj = state.phase==='jeu' && state.joueurActuel===0 && !jouable;
+    return `<div class="carte ${jouable?'jouable':''} ${nonj?'non-jouable':''} ${selected?'selected':''}"
+      style="margin:0 ${overlap/2}px; z-index:${i}"
+      onclick="clickCarte('${c.id}')">${svgCarte(c,CW,CH)}</div>`;
+  }).join('');
+}
+
+function renderMainIA(idx) {
+  const n = state.mains[idx].length;
+  const el = document.getElementById(`hand-ia${idx}`);
+  if (idx===1||idx===2) { // gauche et droite → dos verticaux empilés
+    el.innerHTML = `<div style="display:flex;gap:2px">${Array(Math.min(n,6)).fill(0).map(()=>
+      `<div>${svgDos(CW_S,CH_S)}</div>`).join('')}</div>`;
+  } else { // haut → dos horizontaux
+    el.innerHTML = `<div style="display:flex;gap:-4px">${Array(Math.min(n,8)).fill(0).map(()=>
+      `<div style="margin:0 -6px">${svgDos(CH_S,CW_S)}</div>`).join('')}</div>`;
+  }
+}
+
+function renderTapis() {
+  const el = document.getElementById('tapis');
+  el.innerHTML = state.pliEnCours.map((p,i) => {
+    return `<div class="carte-tapis">${svgCarte(p.carte, CW_S+4, CH_S+6)}</div>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderMainJoueur();
+  [1,2,3].forEach(i=>renderMainIA(i));
+  renderTapis();
+  updateNoms();
+  updatePliCounts();
+}
+
+function updateNoms() {
+  [0,1,2,3].forEach(i => {
+    const nomEl = document.getElementById(i===0?'name-you':`name-ia${i}`);
+    if (!nomEl) return;
+    nomEl.className = 'player-name' + (i===0?' you':' ia') + (i===state.preneur?' preneur':'');
+    if (i===state.preneur && state.contrat) {
+      nomEl.textContent = (i===0?'VOUS':'IA '+i) + ` (${state.contrat.toUpperCase().replace('_',' ')})`;
+    } else {
+      nomEl.textContent = i===0?'VOUS':'IA '+i;
+    }
+    // Joueur actuel → highlight
+    if (i===state.joueurActuel && state.phase==='jeu') {
+      nomEl.style.color = '#ffcc44';
+    } else {
+      nomEl.style.color = i===state.preneur ? '#ffcc44' : (i===0?'#44dd88':'#3a2a5a');
+    }
+  });
+}
+
+function updatePliCounts() {
+  [0,1,2,3].forEach(i => {
+    const el = document.getElementById(i===0?'pli-you':`pli-ia${i}`);
+    if (!el) return;
+    const n = state.plisGagnes[i].length;
+    el.textContent = n + ' pli' + (n>1?'s':'');
+  });
+  // Scores en haut
+  state.scoreTotal.forEach((s,i) => {
+    const el = document.getElementById(i===0?'score-you':`score-ia${i}`);
+    if (el) el.textContent = s;
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// TRI DES CARTES
+// ══════════════════════════════════════════════════════════════
+
+function sortCarte(a,b) {
+  // Atouts > couleurs > excuse (en main)
+  const typeOrd = (c) => c.type==='atout'?0:c.type==='couleur'?1:2;
+  if (typeOrd(a)!==typeOrd(b)) return typeOrd(a)-typeOrd(b);
+  if (a.type==='atout' && b.type==='atout') return b.val - a.val;
+  if (a.type==='couleur' && b.type==='couleur') {
+    const cOrd = ['♠','♥','♦','♣'];
+    if (a.couleur !== b.couleur) return cOrd.indexOf(a.couleur)-cOrd.indexOf(b.couleur);
+    return b.val - a.val;
+  }
+  return 0;
+}
+
+// ══════════════════════════════════════════════════════════════
+// RÈGLES DE JEU
+// ══════════════════════════════════════════════════════════════
+
+function isJouable(carte, pliEnCours, main) {
+  if (pliEnCours.length === 0) return true; // premier du pli
+  const demande = pliEnCours[0].carte;
+
+  // On a toujours le droit de jouer l'Excuse
+  if (carte.type === 'excuse') return true;
+
+  if (demande.type === 'excuse') {
+    // La première carte était l'Excuse → regarder la deuxième
+    if (pliEnCours.length < 2) return true;
+    return isJouable(carte, pliEnCours.slice(1), main);
+  }
+
+  if (demande.type === 'atout') {
+    // Doit fournir atout
+    const atoutsMain = main.filter(c=>c.type==='atout');
+    if (atoutsMain.length === 0) return true; // pas d'atout, libre
+    if (carte.type !== 'atout') return false;
+    // Doit monter si possible
+    const maxAtoutPli = Math.max(...pliEnCours.filter(p=>p.carte.type==='atout').map(p=>p.carte.val));
+    const plusHauts = atoutsMain.filter(c=>c.val>maxAtoutPli);
+    if (plusHauts.length > 0) return plusHauts.includes(carte) || carte.val === 0;
+    return true; // pas de plus haut, joue ce qu'il veut en atout
+  }
+
+  // Couleur demandée
+  const couleur = demande.couleur;
+  const memeC = main.filter(c=>c.type==='couleur'&&c.couleur===couleur);
+  if (memeC.length > 0) return carte.type==='couleur' && carte.couleur===couleur;
+  // Pas de couleur → doit couper
+  const atoutsMain = main.filter(c=>c.type==='atout');
+  if (atoutsMain.length > 0) {
+    if (carte.type !== 'atout') return false;
+    const maxAtoutPli = pliEnCours.filter(p=>p.carte.type==='atout').map(p=>p.carte.val);
+    if (maxAtoutPli.length === 0) return true;
+    const maxA = Math.max(...maxAtoutPli);
+    const plusHauts = atoutsMain.filter(c=>c.val>maxA);
+    if (plusHauts.length > 0) return carte.val > maxA;
+    return true;
+  }
+  return true; // défausse
+}
+
+function gagnantPli(pli) {
+  // Trouver qui gagne le pli
+  let gagnant = null, meilleure = null;
+  const demandeType = pli[0].carte.type === 'excuse' && pli.length>1 ? pli[1].carte.type : pli[0].carte.type;
+  const demandeCoul = pli[0].carte.type === 'couleur' ? pli[0].carte.couleur
+                    : (pli[1]?.carte.type==='couleur'?pli[1].carte.couleur:null);
+
+  for (const {joueur,carte} of pli) {
+    if (carte.type === 'excuse') continue; // excuse ne gagne jamais
+
+    if (!meilleure) { gagnant=joueur; meilleure=carte; continue; }
+
+    const mT = meilleure.type, cT = carte.type;
+
+    if (cT === 'atout') {
+      if (mT !== 'atout' || carte.val > meilleure.val) { gagnant=joueur; meilleure=carte; }
+    } else if (cT === 'couleur' && mT !== 'atout') {
+      if (carte.couleur === (demandeCoul||meilleure.couleur) && carte.val > meilleure.val) {
+        gagnant=joueur; meilleure=carte;
+      }
+    }
+  }
+  return gagnant ?? pli[0].joueur;
+}
+
+// ══════════════════════════════════════════════════════════════
+// IA — STRATÉGIE
+// ══════════════════════════════════════════════════════════════
+
+function iaJouerCarte(idxIA) {
+  const main = state.mains[idxIA];
+  const jouables = main.filter(c => isJouable(c, state.pliEnCours, main));
+
+  // Défenseur vs preneur
+  const preneur = state.preneur;
+  const isPreneur = idxIA === preneur;
+
+  // Si preneur → essayer de gagner le pli, garder les bouts
+  if (isPreneur) {
+    // Monter avec atout fort si possible
+    const atoutsJouables = jouables.filter(c=>c.type==='atout').sort((a,b)=>a.val-b.val);
+    if (atoutsJouables.length > 0 && pliEnCours_atoutMax() < 20) {
+      return atoutsJouables[atoutsJouables.length-1]; // le plus haut atout
+    }
+    // Sinon jouer la carte la plus haute de la couleur demandée
+    const coulJ = jouables.filter(c=>c.type==='couleur').sort((a,b)=>b.val-a.val);
+    if (coulJ.length > 0) return coulJ[0];
+    return jouables[Math.floor(Math.random()*jouables.length)];
+  }
+
+  // Défenseur : essayer de gagner le pli si preneur joue
+  const preneurJoueDansLePli = state.pliEnCours.some(p=>p.joueur===preneur);
+  if (preneurJoueDansLePli) {
+    // Essayer de monter
+    const atoutsHauts = jouables.filter(c=>c.type==='atout'&&c.val>pliEnCours_atoutMax()).sort((a,b)=>a.val-b.val);
+    if (atoutsHauts.length > 0) return atoutsHauts[0]; // le moins haut possible
+    // Jouer forte couleur
+    const coulJ = jouables.filter(c=>c.type==='couleur').sort((a,b)=>b.val-a.val);
+    if (coulJ.length > 0) return coulJ[0];
+  }
+
+  // Sinon, se défausser d'une petite carte sans valeur
+  const sansValeur = jouables.filter(c=>valCarte(c)<=0.5&&!estBout(c)).sort((a,b)=>a.val-b.val);
+  if (sansValeur.length > 0) return sansValeur[0];
+  // Défausser la moins valorisée
+  const sorted = [...jouables].sort((a,b)=>valCarte(a)-valCarte(b));
+  return sorted[0];
+}
+
+function pliEnCours_atoutMax() {
+  const atouts = state.pliEnCours.filter(p=>p.carte.type==='atout');
+  if (!atouts.length) return 0;
+  return Math.max(...atouts.map(p=>p.carte.val));
+}
+
+function iaEcart(idxIA) {
+  // L'IA écarte 6 cartes : éviter les bouts, éviter les rois, préférer les petites cartes sans atout
+  const main = [...state.mains[idxIA]];
+  // Tri : on vire d'abord les petites cartes de couleur non-bout non-roi non-cavalier non-dame
+  const candidates = main.filter(c => !estBout(c) && c.type!=='atout' && c.val<=10)
+                         .sort((a,b) => a.val-b.val);
+  const toEcart = candidates.slice(0,6);
+  // Si on n'en a pas assez, compléter avec atouts faibles (jamais Petit/Monde)
+  if (toEcart.length < 6) {
+    const extras = main.filter(c => !estBout(c) && c.type==='atout' && !toEcart.includes(c))
+                       .sort((a,b)=>a.val-b.val);
+    toEcart.push(...extras.slice(0,6-toEcart.length));
+  }
+  if (toEcart.length < 6) {
+    const extras2 = main.filter(c => !estBout(c) && !toEcart.includes(c) && c.val<14)
+                        .sort((a,b)=>valCarte(a)-valCarte(b));
+    toEcart.push(...extras2.slice(0,6-toEcart.length));
+  }
+  // Appliquer écart
+  const ecartFinal = toEcart.slice(0,6);
+  state.mains[idxIA] = main.filter(c=>!ecartFinal.find(e=>e.id===c.id));
+  state.ecart = [...state.chien, ...ecartFinal]; // n'affecte pas le score (chien va au preneur)
+}
+
+// ══════════════════════════════════════════════════════════════
+// ENCHÈRES IA
+// ══════════════════════════════════════════════════════════════
+
+function evaluerMain(main) {
+  const atouts = main.filter(c=>c.type==='atout');
+  const bouts = main.filter(c=>estBout(c));
+  const rois = main.filter(c=>c.type==='couleur'&&c.val===14);
+  let score = atouts.length * 1.5 + bouts.length * 4 + rois.length * 2;
+  if (atouts.some(c=>c.val>=19)) score += 3;
+  if (atouts.some(c=>c.val>=15)) score += 2;
+  return score;
+}
+
+const ENCHERE_ORDER = ['passer','prise','garde','garde_sans','garde_contre'];
+
+function enchereIA(idxIA) {
+  const score = evaluerMain(state.mains[idxIA]);
+  let enchere = 'passer';
+  if (score >= 22 && ENCHERE_ORDER.indexOf('garde_contre') > ENCHERE_ORDER.indexOf(state.enchereMax)) {
+    enchere = 'garde_contre';
+  } else if (score >= 18 && ENCHERE_ORDER.indexOf('garde_sans') > ENCHERE_ORDER.indexOf(state.enchereMax)) {
+    enchere = 'garde_sans';
+  } else if (score >= 14 && ENCHERE_ORDER.indexOf('garde') > ENCHERE_ORDER.indexOf(state.enchereMax)) {
+    enchere = 'garde';
+  } else if (score >= 10 && ENCHERE_ORDER.indexOf('prise') > ENCHERE_ORDER.indexOf(state.enchereMax)) {
+    enchere = 'prise';
+  }
+  return enchere;
+}
+
+// ══════════════════════════════════════════════════════════════
+// FLUX DE JEU
+// ══════════════════════════════════════════════════════════════
+
+function startPartie() {
+  document.getElementById('screen-title').style.display = 'none';
+  document.getElementById('screen-game').style.display = 'flex';
+  nouvelleMain();
+}
+
+function nouvelleMain() {
+  const deck = shuffle(buildDeck());
+  // Distribution : 18 cartes × 4 joueurs + 6 chien
+  state.mains = [deck.slice(0,18), deck.slice(18,36), deck.slice(36,54), deck.slice(54,72)];
+  state.chien = deck.slice(72,78);
+  state.ecart = [];
+  state.pliEnCours = [];
+  state.plisGagnes = [[],[],[],[]];
+  state.contrat = null;
+  state.preneur = -1;
+  state.multiplicateur = 1;
+  state.poignee = null;
+  state.petitAuBout = null;
+  state.enchereMax = 'passer';
+  state.phase = 'enchere';
+  state.ecartSelection = [];
+  state.poigneeSelection = [];
+  state.joueurActuel = 0;
+  clearLog();
+  renderAll();
+  lancerEnchere();
+}
+
+// ENCHÈRES
+function lancerEnchere() {
+  // Afficher la main du joueur 4 secondes avant que les enchères commencent
+  setMsg('📋 Regardez votre jeu… Les enchères démarrent dans 4s.');
+  setTimeout(() => {
+    setMsg('');
+    doEncheresIA(1);
+  }, 4000);
+}
+
+function doEncheresIA(idxIA) {
+  if (idxIA > 3) {
+    // Toutes les IA ont parlé → joueur humain
+    ouvrirPanneauEnchere();
+    return;
+  }
+  const e = enchereIA(idxIA);
+  if (ENCHERE_ORDER.indexOf(e) > ENCHERE_ORDER.indexOf(state.enchereMax)) {
+    state.enchereMax = e;
+    state.preneur = idxIA;
+    addLog(`IA ${idxIA} : ${e.toUpperCase().replace('_',' ')}`, true);
+  } else {
+    addLog(`IA ${idxIA} : passe`);
+  }
+  setTimeout(() => doEncheresIA(idxIA+1), 500);
+}
+
+function ouvrirPanneauEnchere() {
+  const panel = document.getElementById('screen-enchere');
+  panel.style.display = 'flex';
+  document.getElementById('enchere-info').innerHTML =
+    state.enchereMax === 'passer'
+      ? 'Aucune enchère. C\'est à vous de parler.'
+      : `Meilleure enchère : <b>${state.enchereMax.toUpperCase().replace('_',' ')}</b> (IA ${state.preneur}).<br>Surenchérissez ou passez.`;
+
+  const ord = ENCHERE_ORDER;
+  ['prise','garde','garde_sans','garde_contre'].forEach(e => {
+    const btn = document.getElementById(`btn-${e.replace('_','')==='gardesans'?'gsans':e.replace('_','')==='gardecontre'?'gcontre':e}`);
+    if (btn) btn.disabled = ord.indexOf(e) <= ord.indexOf(state.enchereMax);
+  });
+}
+
+function enchereJoueur(e) {
+  document.getElementById('screen-enchere').style.display = 'none';
+  if (e === 'passer') {
+    if (state.preneur === -1) {
+      // Tout le monde passe → redistribuer
+      addLog('Tout le monde passe. Redistribution.', true);
+      setTimeout(nouvelleMain, 1200);
+      return;
+    }
+    addLog('Vous : passez');
+  } else {
+    if (ENCHERE_ORDER.indexOf(e) <= ENCHERE_ORDER.indexOf(state.enchereMax)) return;
+    state.enchereMax = e;
+    state.preneur = 0;
+    addLog(`Vous : ${e.toUpperCase().replace('_',' ')}`, true);
+  }
+  appliquerContrat();
+}
+
+function appliquerContrat() {
+  state.contrat = state.enchereMax;
+  const mult = {prise:1, garde:2, garde_sans:4, garde_contre:6};
+  state.multiplicateur = mult[state.contrat];
+
+  if (state.contrat === 'garde_sans') {
+    // Chien au preneur sans le voir
+    state.mains[state.preneur] = [...state.mains[state.preneur], ...state.chien];
+    addLog('Le chien va au preneur (sans le voir).');
+    // IA écarte si preneur est IA
+    if (state.preneur !== 0) {
+      iaEcart(state.preneur);
+    }
+    // Le joueur humain n'a pas à écarter (le preneur est soit lui avec un chien non vu, soit une IA)
+    demarrerPhasePoignee();
+  } else if (state.contrat === 'garde_contre') {
+    // Chien aux défenseurs directement
+    const preneurIdx = state.preneur;
+    const defenseurs = [0,1,2,3].filter(i=>i!==preneurIdx);
+    const parDefenseur = Math.floor(state.chien.length/defenseurs.length);
+    defenseurs.forEach((d,i) => {
+      state.plisGagnes[d].push(...state.chien.slice(i*parDefenseur, (i+1)*parDefenseur));
+    });
+    addLog('Le chien va aux défenseurs.');
+    demarrerPhasePoignee();
+  } else {
+    // Prise ou Garde : preneur prend le chien
+    state.mains[state.preneur] = [...state.mains[state.preneur], ...state.chien];
+    addLog(`Le preneur récupère le chien (${state.chien.map(c=>c.labelLong).join(', ')}).`);
+    if (state.preneur === 0) {
+      // Joueur humain écarte
+      ouvrirPanneauEcart();
+    } else {
+      // IA écarte
+      iaEcart(state.preneur);
+      demarrerPhasePoignee();
+    }
+  }
+  renderAll();
+}
+
+// ÉCART JOUEUR
+function ouvrirPanneauEcart() {
+  state.phase = 'ecart';
+  renderMainJoueur();
+  const panel = document.getElementById('screen-ecart');
+  const info  = document.getElementById('ecart-info');
+  panel.style.display = 'flex';
+  info.textContent = 'Choisissez 6 cartes à écarter (ni roi, ni bout, ni atout si possible).';
+  state.ecartSelection = [];
+  renderEcartPanel();
+}
+
+function renderEcartPanel() {
+  const el = document.getElementById('ecart-cartes');
+  const cnt = document.getElementById('ecart-count');
+  cnt.textContent = state.ecartSelection.length;
+  // Afficher la main actuelle du preneur pour sélection
+  const main = state.mains[state.preneur].sort(sortCarte);
+  el.innerHTML = main.map(c => {
+    const sel = state.ecartSelection.includes(c.id);
+    const interdit = estBout(c) || c.val===14 || (c.type==='atout');
+    return `<div onclick="toggleEcart('${c.id}')"
+      style="cursor:${interdit?'not-allowed':'pointer'};opacity:${interdit?0.4:1};border:2px solid ${sel?'#ffcc44':'transparent'};border-radius:7px;padding:2px;display:inline-block">
+      ${svgCarte(c,CW,CH)}</div>`;
+  }).join('');
+  document.getElementById('btn-valider-ecart').disabled = state.ecartSelection.length !== 6;
+}
+
+function toggleEcart(id) {
+  const c = state.mains[state.preneur].find(c=>c.id===id);
+  if (!c || estBout(c) || c.val===14 || c.type==='atout') return;
+  const idx = state.ecartSelection.indexOf(id);
+  if (idx>=0) state.ecartSelection.splice(idx,1);
+  else if (state.ecartSelection.length<6) state.ecartSelection.push(id);
+  renderEcartPanel();
+}
+
+function validerEcart() {
+  if (state.ecartSelection.length !== 6) return;
+  const ecart = state.ecartSelection.map(id=>state.mains[state.preneur].find(c=>c.id===id));
+  state.ecart = ecart;
+  state.mains[state.preneur] = state.mains[state.preneur].filter(c=>!state.ecartSelection.includes(c.id));
+  state.ecartSelection = [];
+  document.getElementById('screen-ecart').style.display = 'none';
+  addLog(`Vous écartez : ${ecart.map(c=>c.labelLong).join(', ')}.`);
+  demarrerPhasePoignee();
+}
+
+// POIGNÉE
+function demarrerPhasePoignee() {
+  state.phase = 'poignee';
+  // Vérifier si le joueur humain a 10+ atouts
+  const atoutsJoueur = state.mains[0].filter(c=>c.type==='atout');
+  if (atoutsJoueur.length >= 10) {
+    ouvrirPanneauPoignee(atoutsJoueur);
+  } else {
+    // IA poignée (simplement vérifier et appliquer)
+    [1,2,3].forEach(i => {
+      const at = state.mains[i].filter(c=>c.type==='atout');
+      if (at.length >= 10) {
+        const bonus = at.length>=15?40:at.length>=13?30:20;
+        state.poignee = {joueur:i, nb:at.length, bonus};
+        addLog(`IA ${i} déclare une poignée (${at.length} atouts) ! +${bonus}.`, true);
+      }
+    });
+    demarrerJeu();
+  }
+}
+
+function ouvrirPanneauPoignee(atouts) {
+  const panel = document.getElementById('screen-poignee');
+  const info  = document.getElementById('poignee-info');
+  panel.style.display = 'flex';
+  const n = atouts.length;
+  const bonus = n>=15?40:n>=13?30:20;
+  info.innerHTML = `Vous avez <b>${n} atouts</b>. Déclarer une poignée donne <b>+${bonus} pts × coefficient</b> aux deux équipes.`;
+  document.getElementById('poignee-cartes').innerHTML = atouts.map(c=>svgCarte(c,CW_S,CH_S)).join('');
+  state.poigneeSelection = atouts.map(c=>c.id);
+}
+
+function validerPoignee() {
+  const atouts = state.mains[0].filter(c=>c.type==='atout');
+  const n = atouts.length;
+  const bonus = n>=15?40:n>=13?30:20;
+  state.poignee = {joueur:0, nb:n, bonus};
+  addLog(`Vous déclarez une poignée (${n} atouts) ! +${bonus}.`, true);
+  document.getElementById('screen-poignee').style.display = 'none';
+  demarrerJeu();
+}
+
+function refuserPoignee() {
+  document.getElementById('screen-poignee').style.display = 'none';
+  demarrerJeu();
+}
+
+// JEU
+function demarrerJeu() {
+  state.phase = 'jeu';
+  state.joueurActuel = 0; // joueur 0 commence
+  state.pliEnCours = [];
+  renderAll();
+  setMsg('À vous de jouer !');
+  if (state.joueurActuel !== 0) setTimeout(iaJouer, 600);
+}
+
+function setMsg(txt) {
+  document.getElementById('msg-pli').textContent = txt;
+}
+
+function clickCarte(id) {
+  if (state.phase === 'ecart') { toggleEcart(id); return; }
+  if (state.phase !== 'jeu' || state.joueurActuel !== 0) return;
+
+  const c = state.mains[0].find(c=>c.id===id);
+  if (!c) return;
+  if (!isJouable(c, state.pliEnCours, state.mains[0])) return;
+
+  jouerCarte(0, c);
+}
+
+function jouerCarte(joueur, carte) {
+  state.mains[joueur] = state.mains[joueur].filter(c=>c.id!==carte.id);
+  state.pliEnCours.push({joueur, carte});
+  addLog(`${joueur===0?'Vous':('IA '+joueur)} joue ${carte.labelLong}.`);
+  renderAll();
+
+  if (state.pliEnCours.length === 4) {
+    setTimeout(finirPli, 900);
+  } else {
+    state.joueurActuel = (state.joueurActuel + 1) % 4;
+    if (state.joueurActuel !== 0) {
+      setTimeout(iaJouer, 600);
+    } else {
+      setMsg('À vous de jouer !');
+    }
+  }
+}
+
+function iaJouer() {
+  if (state.joueurActuel === 0) return;
+  const carte = iaJouerCarte(state.joueurActuel);
+  jouerCarte(state.joueurActuel, carte);
+}
+
+function finirPli() {
+  const gagnant = gagnantPli(state.pliEnCours);
+  // L'Excuse va à celui qui l'a jouée (sauf règle spéciale dernier pli)
+  const excusePli = state.pliEnCours.find(p=>p.carte.type==='excuse');
+
+  // Ajouter le pli au gagnant
+  state.plisGagnes[gagnant].push(...state.pliEnCours.map(p=>p.carte));
+
+  // Vérifier Petit au bout (dernier pli)
+  const isLast = state.mains.every(m=>m.length===0);
+  if (isLast) {
+    const petit = state.pliEnCours.find(p=>p.carte.type==='atout'&&p.carte.val===1);
+    if (petit) state.petitAuBout = gagnant;
+  }
+
+  addLog(`IA ${gagnant === 0 ? 'Vous' : gagnant} remporte le pli.`, gagnant===state.preneur);
+  setMsg(`${gagnant===0?'Vous':('IA '+gagnant)} remporte le pli !`);
+
+  state.pliEnCours = [];
+  state.joueurActuel = gagnant;
+  updatePliCounts();
+
+  if (isLast) {
+    setTimeout(calculerScore, 1200);
+    return;
+  }
+  renderTapis();
+
+  setTimeout(() => {
+    setMsg(gagnant===0?'À vous de jouer !':(`IA ${gagnant} joue...`));
+    if (gagnant !== 0) setTimeout(iaJouer, 600);
+  }, 800);
+}
+
+// ══════════════════════════════════════════════════════════════
+// CALCUL DU SCORE
+// ══════════════════════════════════════════════════════════════
+
+function calculerScore() {
+  state.phase = 'fin';
+  const preneur = state.preneur;
+
+  // Points du preneur (plis + écart)
+  let pointsPreneur = 0;
+  let boutsPreneur  = 0;
+
+  const cartesPreneur = [...state.plisGagnes[preneur], ...state.ecart];
+  for (const c of cartesPreneur) {
+    pointsPreneur += valCarte(c);
+    if (estBout(c)) boutsPreneur++;
+  }
+
+  // Seuil à atteindre
+  const seuils = [56,51,41,36];
+  const seuil = seuils[boutsPreneur] ?? 56;
+
+  // Différence
+  const diff = Math.round((pointsPreneur - seuil) * 2) / 2; // arrondi demi-point
+  const reussi = diff >= 0;
+
+  // Score de base
+  let base = (25 + Math.abs(diff)) * state.multiplicateur;
+  if (!reussi) base = -base;
+
+  // Poignée
+  let bonusPoignee = 0;
+  if (state.poignee) {
+    bonusPoignee = state.poignee.bonus * state.multiplicateur;
+    // La poignée profite à l'équipe gagnante de ce bonus
+    if (!reussi) bonusPoignee = -bonusPoignee; // contre le preneur si défaite
+  }
+
+  // Petit au bout
+  let bonusPetit = 0;
+  if (state.petitAuBout !== null) {
+    const petitPourPreneur = state.petitAuBout === preneur;
+    bonusPetit = 10 * state.multiplicateur * (petitPourPreneur ? 1 : -1);
+  }
+
+  // Chelem (tous les plis)
+  let bonusChelem = 0;
+  const totalPlisPreneur = state.plisGagnes[preneur].length;
+  const totalCartes = 78 - state.ecart.length;
+  // simplification : si preneur a gagné 18 plis sur 18 = chelem
+  // On compte le nombre de plis (tableaux) dans plisGagnes[preneur]
+  // Un pli = 4 cartes. Total plis = 18
+  const nbPlisPreneur = Math.floor(state.plisGagnes[preneur].length / 4);
+  if (nbPlisPreneur === 18) bonusChelem = 200;
+
+  // Score final
+  const scorePreneur = base + bonusPoignee + bonusPetit + bonusChelem;
+  const scoreDefenseur = -scorePreneur;
+
+  // Appliquer aux joueurs
+  state.scoreTotal[preneur] += scorePreneur;
+  [0,1,2,3].filter(i=>i!==preneur).forEach(i => {
+    state.scoreTotal[i] += scoreDefenseur;
+  });
+
+  // Score sauvegardé pour le joueur (score positif si victoire preneur=vous, ou défenseur=vous et preneur perd)
+  let scoreJoueur = state.scoreTotal[0];
+  // On sauvegarde le total accumulé positif
+  const scoreASauvegarder = Math.max(1, state.scoreTotal[0] + 500); // normalisé pour être positif
+
+  afficherResultat({
+    reussi, scorePreneur, scoreDefenseur,
+    pointsPreneur, boutsPreneur, seuil, diff,
+    bonusPoignee, bonusPetit, bonusChelem, base,
+    scoreASauvegarder
+  });
+}
+
+function afficherResultat(r) {
+  const panel = document.getElementById('screen-resultat');
+  panel.style.display = 'flex';
+
+  const preneurNom = state.preneur===0?'Vous':('IA '+state.preneur);
+
+  document.getElementById('res-titre').textContent = r.reussi ? '🏆 CONTRAT RÉUSSI !' : '💔 CONTRAT RATÉ';
+  document.getElementById('res-titre').style.color = r.reussi?'#44dd88':'#ff4466';
+  document.getElementById('res-score').textContent = (r.scorePreneur>=0?'+':'')+r.scorePreneur+' pts';
+  document.getElementById('res-score').style.color = r.reussi?'#44dd88':'#ff4466';
+
+  document.getElementById('res-detail').innerHTML = [
+    `Preneur : ${preneurNom} (${state.contrat.toUpperCase().replace('_',' ')} ×${state.multiplicateur})`,
+    `Points preneur : ${r.pointsPreneur.toFixed(1)} / seuil ${r.seuil} (${r.boutsPreneur} bout${r.boutsPreneur>1?'s':''})`,
+    `Différence : ${r.diff>=0?'+':''}${r.diff} pts`,
+    `Score de base : ${r.reussi?'+':''}${r.base} pts`,
+    r.bonusPoignee ? `Poignée : ${r.bonusPoignee>=0?'+':''}${r.bonusPoignee} pts` : '',
+    r.bonusPetit   ? `Petit au bout : ${r.bonusPetit>=0?'+':''}${r.bonusPetit} pts` : '',
+    r.bonusChelem  ? `Chelem : +${r.bonusChelem} pts` : '',
+    `─────────────────────`,
+    `Vous : ${state.scoreTotal[0]>=0?'+':''}${state.scoreTotal[0]} pts (cumulé)`,
+  ].filter(Boolean).join('<br>');
+
+  document.getElementById('res-msg').textContent = '';
+  document.getElementById('res-save-btn').dataset.score = r.scoreASauvegarder;
+  updatePliCounts();
+}
+
+// ══════════════════════════════════════════════════════════════
+// LOG
+// ══════════════════════════════════════════════════════════════
+
+function addLog(txt, highlight=false) {
+  const el = document.getElementById('log');
+  const div = document.createElement('div');
+  div.className = 'log-line' + (highlight?' highlight':'');
+  div.textContent = txt;
+  el.prepend(div);
+  while (el.children.length > 12) el.removeChild(el.lastChild);
+}
+function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+// ══════════════════════════════════════════════════════════════
+// ACTIONS UI
+// ══════════════════════════════════════════════════════════════
+
+function sauvegarderScore() {
+  const btn = document.getElementById('res-save-btn');
+  const score = parseInt(btn.dataset.score)||1;
+  AUTH.showModal(score, '#ffcc44', 'jeudetarot', function(){});
+}
+
+function rejouer() {
+  document.getElementById('screen-resultat').style.display = 'none';
+  nouvelleMain();
+}
+
+function quitGame() {
+  document.getElementById('screen-resultat').style.display = 'none';
+  document.getElementById('screen-enchere').style.display = 'none';
+  document.getElementById('screen-ecart').style.display = 'none';
+  document.getElementById('screen-poignee').style.display = 'none';
+  document.getElementById('screen-game').style.display = 'none';
+  document.getElementById('screen-title').style.display = 'flex';
+  // Reset scores
+  state.scoreTotal = [0,0,0,0];
+}
+
+function showRegles() {
+  document.getElementById('screen-regles').style.display = 'block';
+}
+function hideRegles() {
+  document.getElementById('screen-regles').style.display = 'none';
+}
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

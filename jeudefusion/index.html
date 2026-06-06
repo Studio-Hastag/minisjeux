@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu de Fusion</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;min-height:100vh;background:#06060e;font-family:'Syne',sans-serif;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;padding:1rem 1rem 5rem;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#ff44cc0a 1px,transparent 1px),linear-gradient(90deg,#ff44cc0a 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(.8rem,3vw,1.2rem);color:#ff44cc;text-shadow:0 0 20px #ff44cc60;margin:1rem 0 .4rem;text-align:center;}
+.hud{display:flex;gap:1.5rem;font-family:'Press Start 2P',monospace;font-size:.5rem;color:#444;margin-bottom:1rem;}
+.hud span{color:#ff44cc;}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:340px;width:100%;}
+.cell{aspect-ratio:1;border-radius:8px;border:2px solid #1a1a3a;background:#0c0c1a;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.5rem;transition:transform .15s,box-shadow .15s;position:relative;user-select:none;}
+.cell:hover{transform:scale(1.08);}
+.cell.selected{box-shadow:0 0 0 3px #ff44cc;}
+.cell[data-v="0"]{background:#0c0c1a;cursor:default;}
+.cell.flash{animation:flash .3s ease;}
+@keyframes flash{0%,100%{transform:scale(1);}50%{transform:scale(1.3);}}
+.level-badge{position:absolute;bottom:2px;right:4px;font-family:'Press Start 2P',monospace;font-size:.28rem;color:rgba(255,255,255,.35);}
+.legend{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:340px;width:100%;margin-top:1rem;}
+.leg{display:flex;flex-direction:column;align-items:center;gap:3px;font-family:'Press Start 2P',monospace;font-size:.26rem;color:#252535;text-align:center;line-height:1.4;}
+
+.modal-bg{display:none;position:fixed;inset:0;background:#000000bb;backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;}
+.modal-bg.active{display:flex;}
+.modal{background:#0d0d10;border:2px solid #ff44cc;box-shadow:0 0 40px #ff44cc30;padding:2.5rem;text-align:center;min-width:320px;}
+.modal h2{font-family:'Press Start 2P',monospace;font-size:.9rem;color:#ff44cc;margin-bottom:.4rem;}
+.modal .sc{font-family:'Press Start 2P',monospace;font-size:.55rem;color:#444;margin-bottom:1.5rem;}
+.modal input{width:100%;background:#111;border:2px solid #2a1a2a;color:#ff44cc;font-family:'Press Start 2P',monospace;font-size:.6rem;padding:.75rem;text-align:center;outline:none;margin-bottom:1rem;transition:border-color .2s;}
+.modal input:focus{border-color:#ff44cc;}
+.modal-btns{display:flex;gap:.8rem;}
+.modal-btns button{flex:1;background:none;border:2px solid #1a1a1a;color:#444;font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.75rem;cursor:pointer;transition:all .2s;}
+.modal-btns button.p{border-color:#ff44cc;color:#ff44cc;}
+.modal-btns button.p:hover{background:#ff44cc15;}
+.modal-btns button:hover{background:#111;}
+.modal .msg{font-family:'Press Start 2P',monospace;font-size:.38rem;color:#333;margin-top:1rem;}
+
+.new-btn{font-family:'Press Start 2P',monospace;font-size:.45rem;padding:.7rem 1.4rem;border:2px solid #1a1a3a;background:none;color:#555;cursor:pointer;margin-top:.8rem;transition:all .2s;border-radius:4px;}
+.new-btn:hover{border-color:#ff44cc;color:#ff44cc;}
+.back{position:fixed;bottom:14px;left:14px;font-family:'Press Start 2P',monospace;font-size:.38rem;color:#222;text-decoration:none;border:1px solid #111;padding:.5rem .9rem;border-radius:6px;transition:color .2s;}
+.back:hover{color:#555;border-color:#333;}
+</style>
+</head>
+<body>
+<h1>🔮 FUSION</h1>
+<div class="hud">SCORE <span id="sc">0</span> &nbsp; BEST <span id="best">0</span></div>
+
+<div class="grid" id="grid"></div>
+<button class="new-btn" onclick="newGame()">NOUVELLE PARTIE</button>
+<button class="new-btn" onclick="saveScore()" style="border-color:#ff44cc;color:#ff44cc;">💾 TERMINER</button>
+<div class="legend" id="legend"></div>
+
+
+<a class="back" href="/">← MENU</a>
+
+<script>
+// ── Gemmes : niveaux 1..10 ────────────────────────────────────────────────────
+// Valeur dans grid = niveau (1 à 10). 0 = cellule vide.
+// Deux gemmes de niveau N fusionnent → gemme de niveau N+1
+// Niveau 10 = GEM SUPRÊME (ne peut plus fusionner)
+const GEMS = [
+  { emoji:'⚫', label:'Obsidienne', color:'#666677' }, // niveau 1
+  { emoji:'🔵', label:'Saphir',     color:'#4488ff' }, // niveau 2
+  { emoji:'🟢', label:'Émeraude',  color:'#44ff88' }, // niveau 3
+  { emoji:'🟡', label:'Topaze',    color:'#ffcc00' }, // niveau 4
+  { emoji:'🟠', label:'Ambre',     color:'#ff8844' }, // niveau 5
+  { emoji:'🔴', label:'Rubis',     color:'#ff4444' }, // niveau 6
+  { emoji:'🟣', label:'Améthyste', color:'#aa66ff' }, // niveau 7
+  { emoji:'⚪', label:'Diamant',   color:'#cceeff' }, // niveau 8
+  { emoji:'🌟', label:'Étoile',    color:'#ffffaa' }, // niveau 9  ← fusionnable !
+  { emoji:'💎', label:'GEM SUPRÊME', color:'#ff44cc' }, // niveau 10 ← max, pas de fusion
+];
+
+// GEMS[i] correspond au niveau i+1
+// gemForLevel(lvl) → GEMS[lvl-1]
+function gemForLevel(lvl) { return GEMS[lvl - 1]; }
+
+// Niveau max : 10 (💎). Niveau fusionnable max : 9 (🌟 + 🌟 → 💎)
+const MAX_LVL     = GEMS.length;      // 10 — niveau maximum atteignable
+const MAX_MERGE   = MAX_LVL - 1;      // 9  — dernier niveau qui peut encore fusionner
+
+const ROWS = 5, COLS = 5;
+let grid = [], score = 0, selected = null;
+let hiScore = parseInt(localStorage.getItem('fusionHi') || '0') || 0;
+
+// ── New game ──────────────────────────────────────────────────────────────────
+function newGame() {
+  grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  score = 0;
+  selected = null;
+  document.getElementById('best').textContent = hiScore;
+  // Seed 6 gems of level 1-3
+  for (let i = 0; i < 6; i++) placeRandom();
+  renderGrid();
+  renderLegend();
+  }
+
+// ── Place a random gem in an empty cell ───────────────────────────────────────
+function placeRandom() {
+  const empties = [];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c] === 0) empties.push([r, c]);
+  if (empties.length === 0) return false;
+  const [r, c] = empties[Math.floor(Math.random() * empties.length)];
+  grid[r][c] = Math.floor(Math.random() * 3) + 1; // level 1, 2 or 3
+  return true;
+}
+
+// ── Render grid ───────────────────────────────────────────────────────────────
+function renderGrid() {
+  const el = document.getElementById('grid');
+  el.innerHTML = '';
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const lvl  = grid[r][c];
+      const cell = document.createElement('div');
+      cell.className  = 'cell';
+      cell.dataset.r  = r;
+      cell.dataset.c  = c;
+      cell.dataset.v  = lvl;
+
+      if (lvl > 0) {
+        const gem = gemForLevel(lvl);
+        cell.textContent = gem.emoji;
+        cell.style.background   = gem.color + '22';
+        cell.style.borderColor  = gem.color + '55';
+        cell.style.boxShadow    = `0 0 8px ${gem.color}30`;
+
+        const badge = document.createElement('span');
+        badge.className   = 'level-badge';
+        badge.textContent = lvl;
+        cell.appendChild(badge);
+      }
+
+      if (selected && selected[0] === r && selected[1] === c)
+        cell.classList.add('selected');
+
+      cell.addEventListener('click', () => onCellClick(r, c));
+      el.appendChild(cell);
+    }
+  }
+
+  document.getElementById('sc').textContent = score;
+}
+
+// ── Legend ────────────────────────────────────────────────────────────────────
+function renderLegend() {
+  const el = document.getElementById('legend');
+  el.innerHTML = '';
+  GEMS.forEach((g, i) => {
+    const lvl = i + 1;
+    const d   = document.createElement('div');
+    d.className = 'leg';
+    d.innerHTML = `<span style="font-size:1.1rem">${g.emoji}</span><span>Niv.${lvl}</span><span>${g.label}</span>`;
+    el.appendChild(d);
+  });
+}
+
+// ── Cell click ────────────────────────────────────────────────────────────────
+function onCellClick(r, c) {
+  const lvl = grid[r][c];
+
+  // Click on empty cell → move selected gem here
+  if (lvl === 0) {
+    if (selected) {
+      const [sr, sc] = selected;
+      grid[r][c] = grid[sr][sc];
+      grid[sr][sc] = 0;
+      selected = null;
+      autoMerge();
+      placeRandom();
+      renderGrid();
+      checkGameOver();
+    }
+    return;
+  }
+
+  if (selected) {
+    const [sr, sc] = selected;
+
+    // Deselect same cell
+    if (sr === r && sc === c) {
+      selected = null;
+      renderGrid();
+      return;
+    }
+
+    const selLvl = grid[sr][sc];
+
+    // Merge: same level AND below max mergeable level (≤ MAX_MERGE = 9)
+    if (selLvl === lvl && lvl <= MAX_MERGE) {
+      const newLvl = lvl + 1;
+      grid[r][c]   = newLvl;
+      grid[sr][sc] = 0;
+      score += newLvl * 10;
+      if (score > hiScore) {
+        hiScore = score;
+        localStorage.setItem('fusionHi', hiScore);
+      }
+      // Flash effect
+      const cells = document.getElementById('grid').children;
+      const idx   = r * COLS + c;
+      cells[idx].classList.add('flash');
+      setTimeout(() => cells[idx]?.classList.remove('flash'), 300);
+
+      selected = null;
+      autoMerge();
+      placeRandom();
+      document.getElementById('best').textContent = hiScore;
+      renderGrid();
+      checkGameOver();
+    } else {
+      // Can't merge → change selection
+      selected = [r, c];
+      renderGrid();
+    }
+  } else {
+    selected = [r, c];
+    renderGrid();
+  }
+}
+
+// ── Auto merge adjacent identical gems (cascade) ──────────────────────────────
+function autoMerge() {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const lvl = grid[r][c];
+        // Only merge if level is valid AND below max-merge level
+        if (lvl === 0 || lvl > MAX_MERGE) continue;
+        for (const [dr, dc] of [[0,1],[1,0]]) {
+          const nr = r + dr, nc = c + dc;
+          if (nr < ROWS && nc < COLS && grid[nr][nc] === lvl) {
+            grid[nr][nc] = lvl + 1;
+            grid[r][c]   = 0;
+            score += (lvl + 1) * 10;
+            if (score > hiScore) {
+              hiScore = score;
+              localStorage.setItem('fusionHi', hiScore);
+            }
+            changed = true;
+            break;
+          }
+        }
+        if (changed) break;
+      }
+      if (changed) break;
+    }
+  }
+}
+
+// ── Game over check ───────────────────────────────────────────────────────────
+function checkGameOver() {
+  // Any empty cell left?
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c] === 0) return;
+
+  // Any possible merge left? (two adjacent cells with same level ≤ MAX_MERGE)
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const lvl = grid[r][c];
+      if (lvl === 0 || lvl > MAX_MERGE) continue;
+      if (c + 1 < COLS && grid[r][c+1] === lvl) return;
+      if (r + 1 < ROWS && grid[r+1][c] === lvl) return;
+    }
+  }
+
+  // Also allow moving: any cell can be moved to an empty — but grid is full here
+  // so no moves possible either → game over
+  AUTH.showModal(score, '#ff44cc', 'jeudefusion', function() {
+    newGame();
+  });
+}
+
+// ── Save score ────────────────────────────────────────────────────────────────
+function skipSave(){} // compat
+
+// Start
+newGame();
+</script>
+<script src="/auth-game.js"></script>
+</body>
+</html>

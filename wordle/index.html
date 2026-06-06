@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordle — Mini Jeux</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Syne:wght@400;600;700&display=swap');
+:root{--bg:#05050d;--panel:#0a0a16;--border:#13132a;--text:#c8c8e0;--correct:#6aaa64;--present:#c9b458;--absent:#3a3a3c;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;display:flex;flex-direction:column;align-items:center;padding:0 0 60px;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:48px 48px;opacity:.3;pointer-events:none;}
+#topbar{width:100%;max-width:500px;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border);position:relative;z-index:1;}
+.topbar-title{font-family:'Press Start 2P',monospace;font-size:.7rem;color:var(--correct);}
+.back-btn{font-family:'Press Start 2P',monospace;font-size:.3rem;color:#333;text-decoration:none;border:1px solid var(--border);padding:.4rem .7rem;border-radius:4px;transition:.2s;}
+.back-btn:hover{color:#888;}
+#score-display{font-family:'Press Start 2P',monospace;font-size:.38rem;color:var(--correct);}
+#msg{font-family:'Press Start 2P',monospace;font-size:.38rem;min-height:1.5rem;text-align:center;margin:12px 0;padding:0 20px;position:relative;z-index:1;}
+#grid{display:flex;flex-direction:column;gap:6px;margin:10px 0;position:relative;z-index:1;}
+.row{display:flex;gap:6px;}
+.cell{width:58px;height:58px;border:2px solid #3a3a3c;display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-size:1.1rem;text-transform:uppercase;transition:border-color .1s;user-select:none;}
+.cell.filled{border-color:#888;animation:pop .1s ease;}
+@keyframes pop{0%{transform:scale(1);}50%{transform:scale(1.12);}100%{transform:scale(1);}}
+.cell.correct{background:var(--correct);border-color:var(--correct);color:#fff;animation:flip .5s ease forwards;}
+.cell.present{background:var(--present);border-color:var(--present);color:#fff;animation:flip .5s ease forwards;}
+.cell.absent{background:var(--absent);border-color:var(--absent);color:#888;animation:flip .5s ease forwards;}
+@keyframes flip{0%{transform:rotateX(0);}50%{transform:rotateX(-90deg);}100%{transform:rotateX(0);}}
+.cell.shake{animation:shake .4s ease;}
+@keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-6px);}40%{transform:translateX(6px);}60%{transform:translateX(-4px);}80%{transform:translateX(4px);}}
+#keyboard{display:flex;flex-direction:column;gap:7px;margin-top:16px;position:relative;z-index:1;}
+.kb-row{display:flex;gap:5px;justify-content:center;}
+.key{font-family:'Press Start 2P',monospace;font-size:.36rem;padding:0;width:36px;height:48px;border:none;border-radius:4px;background:#818384;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s;text-transform:uppercase;user-select:none;}
+.key.wide{width:54px;font-size:.28rem;}
+.key:hover{filter:brightness(1.2);}
+.key.correct{background:var(--correct);}
+.key.present{background:var(--present);}
+.key.absent{background:var(--absent);}
+#new-game-btn{font-family:'Press Start 2P',monospace;font-size:.42rem;padding:.75rem 1.5rem;border:2px solid var(--correct);background:none;color:var(--correct);cursor:pointer;border-radius:6px;margin-top:16px;display:none;transition:.2s;position:relative;z-index:1;}
+#new-game-btn:hover{background:#6aaa6420;}
+#stats{font-family:'Press Start 2P',monospace;font-size:.3rem;color:#2a2a4a;text-align:center;margin-top:8px;line-height:2.4;position:relative;z-index:1;}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <a href="/" class="back-btn">← ACCUEIL</a>
+  <span class="topbar-title">🟩 WORDLE</span>
+  <span id="score-display">SCORE : 0</span>
+</div>
+
+<div id="msg"></div>
+
+<div id="grid"></div>
+
+<div id="keyboard">
+  <div class="kb-row" id="kb-1"></div>
+  <div class="kb-row" id="kb-2"></div>
+  <div class="kb-row" id="kb-3"></div>
+</div>
+
+<button id="new-game-btn" onclick="newGame()">🔄 NOUVELLE PARTIE</button>
+<div id="stats"></div>
+
+<script src="/auth-game.js"></script>
+<script>
+const MOTS = [
+  'PIANO','FLEUR','LIVRE','ROUGE','BLANC','PORTE','POMME','SOLEIL','BALLE','HERBE',
+  'CHIEN','NUAGE','TABLE','COEUR','NUIT','REINE','JARDIN','PLAGE','FORET','TIGRE',
+  'CADRE','VERRE','LAMPE','CRANE','BRUIT','PLUME','GRACE','BRISE','FRERE','SABLE',
+  'CARTE','ECOLE','AVION','BATEAU','ARBRE','CHAMP','FONTE','GLACE','EPAIS','FORCE',
+  'TRAIN','RIVIERE','MONTAGNE','CHEMIN','PIERRE','LUNE','ETOILE','OCEAN','BRUME','PLUIE',
+  'FROID','CHAUD','DROIT','GAUCHE','HEURE','MONDE','GRACE','ORDRE','PARCE','PLACE',
+  'PRUNE','RAISIN','CERISE','PECHE','POIRE','FRAISE','MELON','CITRON','OLIVE','NOIX',
+  'OMBRE','LUMIERE','COULEUR','NATURE','SAISON','ANIMAL','ENFANT','MAISON','REGION','TERRE',
+].map(m => m.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()).filter(m => m.length === 5);
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const ROWS = 6, COLS = 5;
+let secret = '', currentRow = 0, currentCol = 0, currentGuess = [], gameOver = false;
+let wins = 0, played = 0, totalScore = 0;
+const keyState = {};
+
+function pickWord(){ return MOTS[Math.floor(Math.random()*MOTS.length)]; }
+
+function buildGrid(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  for(let r=0;r<ROWS;r++){
+    const row = document.createElement('div'); row.className='row'; row.id='row-'+r;
+    for(let c=0;c<COLS;c++){
+      const cell = document.createElement('div'); cell.className='cell'; cell.id=`c${r}${c}`;
+      row.appendChild(cell);
+    }
+    grid.appendChild(row);
+  }
+}
+
+function buildKeyboard(){
+  const rows = [['Q','W','E','R','T','Y','U','I','O','P'],
+                ['A','S','D','F','G','H','J','K','L'],
+                ['ENTRÉE','Z','X','C','V','B','N','M','⌫']];
+  rows.forEach((row,i)=>{
+    const el = document.getElementById('kb-'+(i+1));
+    el.innerHTML='';
+    row.forEach(k=>{
+      const btn = document.createElement('button');
+      btn.className='key'+(k.length>1?' wide':'');
+      btn.textContent=k; btn.dataset.key=k;
+      btn.onclick=()=>handleKey(k);
+      el.appendChild(btn);
+    });
+  });
+}
+
+function updateKeyboard(){
+  document.querySelectorAll('.key').forEach(btn=>{
+    const k = btn.dataset.key;
+    if(keyState[k]) btn.className='key'+(k.length>1?' wide':'')+' '+keyState[k];
+  });
+}
+
+function handleKey(k){
+  if(gameOver) return;
+  if(k==='⌫'||k==='BACKSPACE'){
+    if(currentCol>0){
+      currentCol--;
+      currentGuess.pop();
+      document.getElementById(`c${currentRow}${currentCol}`).textContent='';
+      document.getElementById(`c${currentRow}${currentCol}`).classList.remove('filled');
+    }
+    return;
+  }
+  if(k==='ENTRÉE'||k==='ENTER'){
+    submitGuess(); return;
+  }
+  if(k.length===1 && ALPHABET.includes(k) && currentCol<COLS){
+    currentGuess.push(k);
+    const cell = document.getElementById(`c${currentRow}${currentCol}`);
+    cell.textContent=k; cell.classList.add('filled');
+    currentCol++;
+  }
+}
+
+function submitGuess(){
+  if(currentCol<COLS){ shakeRow(); setMsg('Mot trop court !','#ff4466'); return; }
+  const guess = currentGuess.join('');
+  const result = evaluate(guess, secret);
+  revealRow(currentRow, guess, result, ()=>{
+    result.forEach((r,i)=>{
+      const key = guess[i];
+      if(r==='correct') keyState[key]='correct';
+      else if(r==='present' && keyState[key]!=='correct') keyState[key]='present';
+      else if(r==='absent' && !keyState[key]) keyState[key]='absent';
+    });
+    updateKeyboard();
+    if(result.every(r=>r==='correct')){
+      const scoreGained = Math.max(10, 100 - (currentRow * 15));
+      totalScore += scoreGained;
+      wins++; played++;
+      updateScoreDisplay();
+      setMsg(`🎉 TROUVÉ en ${currentRow+1} essai${currentRow>0?'s':''}! +${scoreGained} pts`,'#6aaa64');
+      document.getElementById('new-game-btn').style.display='block';
+      updateStats();
+      gameOver=true;
+      setTimeout(()=>AUTH.showModal(totalScore,'#6aaa64','wordle',()=>{}), 1200);
+    } else {
+      currentRow++; currentCol=0; currentGuess=[];
+      if(currentRow>=ROWS){
+        played++;
+        setMsg(`❌ C'était : ${secret}`,'#ff4466');
+        document.getElementById('new-game-btn').style.display='block';
+        updateStats();
+        gameOver=true;
+      }
+    }
+  });
+}
+
+function evaluate(guess, secret){
+  const result = Array(5).fill('absent');
+  const sArr = secret.split('');
+  const gArr = guess.split('');
+  // Corrects d'abord
+  gArr.forEach((c,i)=>{ if(c===sArr[i]){ result[i]='correct'; sArr[i]=null; gArr[i]=null; }});
+  // Présents
+  gArr.forEach((c,i)=>{ if(!c) return; const j=sArr.indexOf(c); if(j!==-1){ result[i]='present'; sArr[j]=null; }});
+  return result;
+}
+
+function revealRow(row, guess, result, cb){
+  const delay = 300;
+  result.forEach((r,i)=>{
+    setTimeout(()=>{
+      const cell = document.getElementById(`c${row}${i}`);
+      cell.classList.add(r);
+      if(i===COLS-1) setTimeout(cb, delay);
+    }, i*delay);
+  });
+}
+
+function shakeRow(){
+  const row = document.getElementById('row-'+currentRow);
+  row.querySelectorAll('.cell').forEach(c=>{ c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); });
+}
+
+function setMsg(txt, color){ const m=document.getElementById('msg'); m.textContent=txt; m.style.color=color||'var(--text)'; }
+function updateScoreDisplay(){ document.getElementById('score-display').textContent='SCORE : '+totalScore; }
+function updateStats(){ document.getElementById('stats').textContent=`Parties : ${played}  •  Victoires : ${wins}  •  Score total : ${totalScore}`; }
+
+function newGame(){
+  secret=pickWord(); currentRow=0; currentCol=0; currentGuess=[]; gameOver=false;
+  buildGrid(); setMsg(''); document.getElementById('new-game-btn').style.display='none';
+  Object.keys(keyState).forEach(k=>delete keyState[k]);
+  updateKeyboard();
+}
+
+document.addEventListener('keydown', e=>{
+  const k = e.key.toUpperCase();
+  if(k==='BACKSPACE'||k==='ENTER') handleKey(k==='BACKSPACE'?'⌫':'ENTRÉE');
+  else if(ALPHABET.includes(k)) handleKey(k);
+});
+
+buildKeyboard();
+newGame();
+</script>
+</body>
+</html>
